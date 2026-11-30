@@ -19,19 +19,19 @@ metadata:
 spec:
   images:
     - major: 17
-      image: ghcr.io/cloudnative-pg/postgresql:17.11-202611020810-minimal-trixie@sha256:7c680fc840a9ea6bd04399f1aeea06bb3180df3f0969f18833925b6df3d7dc87
+      image: ghcr.io/cloudnative-pg/postgresql:17.12-202611300810-minimal-trixie@sha256:3bc61863eb51b3387a158060569d2512f75fbec6cf306ae8806b6bb9aeb8478c
     - major: 18
-      image: ghcr.io/cloudnative-pg/postgresql:18.6-202610260820-minimal-trixie@sha256:64abc98a4387361afd6821a3a99f975763bbd87bbdde9449e75ad6002528a318
+      image: ghcr.io/cloudnative-pg/postgresql:18.7-202611300810-minimal-trixie@sha256:84dec7a9ef8f378ce785742f66dd5659ebcae8674c062298e74d8d3672dfebab
       extensions:
         - name: pgaudit
           image:
-            reference: ghcr.io/cloudnative-pg/pgaudit:18.0-202611010824-18-trixie@sha256:c5a8cf3b27151a1ca188cf5aed297b3c0d173aa075efed9d8c2c0bf5a5e3d4ef
+            reference: ghcr.io/cloudnative-pg/pgaudit:18.1-202611301201-18-trixie@sha256:ea7224c45d79d1261c99dddb556fed19e2bcd095e33a3fea95c3defa0df91517
         - name: pgvector
           image:
-            reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-202611010824-18-trixie@sha256:b8ec0354be4909a2c1380ea7aaaa9f27dd8e8bb614c4687762ac052338c1e534
+            reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-202611301201-18-trixie@sha256:839782c9574f3a4a637beefeb8a02ae15e2ca5172e28e22ebeed156b3217f3fa
         - name: postgis
           image:
-            reference: ghcr.io/cloudnative-pg/postgis-extension:3.6.4-202611010824-18-trixie@sha256:b756b78c475d02df560c220dbe0f915f20e4b8747813fd8e7e72840ede7c3169
+            reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202611301201-18-trixie@sha256:16a9e7e4ba473a9bffd388617b8eb082860c8292c280256288bfd30ab739dac0
           ld_library_path:
             - system
           env:
@@ -41,4 +41,4 @@ spec:
               value: ${image_root}/share/proj
         - name: timescaledb-oss
           image:
-            reference: ghcr.io/cloudnative-pg/timescaledb-oss:2.31.0-202611010824-18-trixie@sha256:16ed4ddbaa80af73cb7a3d996d922b1a8b9a6add11dbf6cf6cd4046bfc5c0e7d
+            reference: ghcr.io/cloudnative-pg/timescaledb-oss:2.32.0-202611301201-18-trixie@sha256:ed7f34dd1689e1de50a645a5952cfc631b6f1285e3d464b4d81b56e994e91d9f
