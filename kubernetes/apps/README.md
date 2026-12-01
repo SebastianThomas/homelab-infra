@@ -56,8 +56,8 @@ deploy/
 
 `kube-deploy` runs `kubectl kustomize deploy/`, substitutes `${APP_IMAGE}`, applies.
 
-Keep the `podSecurityContext` block in `database.yaml`: on Ubuntu 26.04 the
-Postgres pods hang without it. Why, and how to patch existing clusters:
+Keep the `smartShutdownTimeout` and `podSecurityContext` lines in `database.yaml`:
+on Ubuntu 26.04 the Postgres pods hang without the latter. Why, and how to patch existing clusters:
 [`docs/postgres-apparmor.md`](../../docs/postgres-apparmor.md).
 
 ## `.github/workflows/release.yml`

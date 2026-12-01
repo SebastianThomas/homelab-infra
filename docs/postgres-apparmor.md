@@ -36,15 +36,21 @@ exempts it. The node-wide AppArmor setup is left untouched.
   `kill()`, so a denied wake-up is lost silently and the backend waits forever.
   Go programs (headscale, grafana) are denied too, because the Go scheduler
   uses `SIGURG`, but they fall back to cooperative scheduling and keep working.
-- **Not known:** why the receiving process carries the stacked label
-  `…//&unconfined`, so the profile's `peer=cri-containerd.apparmor.d` rule does
-  not match it. No upstream bug for this exact denial was found (2026-12-01).
+- **Confirmed:** every process in a confined pod carries the stacked label
+  `cri-containerd.apparmor.d//&unconfined` (`/proc/<pid>/attr/current`, 111
+  Postgres processes in `hansenberg-db-1`), so the profile's
+  `peer=cri-containerd.apparmor.d` rule matches no process. **Not known:** why
+  the label is stacked. No upstream bug for this exact denial was found (2026-12-01).
   Closest: Incus on Ubuntu 25.04+ sees the same `//&unconfined` peer suffix
   ([forum](https://discuss.linuxcontainers.org/t/apparmor-blocks-sending-signals-on-ubuntu-25-04-host/23962),
   [lxc/incus#3251](https://github.com/lxc/incus/issues/3251)).
-- The link between the denials and the hang is strong but circumstantial. The
-  one DR cluster (`std-dive-logger-db-dr`) stayed healthy despite denials, so
-  the fix below also serves as the test.
+- **Shown on 2026-12-01:** after the exemption and a pod restart, the four DBs
+  that were only hung (hansenberg dev/prod, start-hack, type-safety-history)
+  came up with clean crash recovery, `unconfined` processes and no further
+  Postgres denials. `std-dive-logger-db` had separate WAL damage (below).
+  `std-dive-logger-db-dr` runs on the Pi, which still has the older OS and
+  AppArmor 4, so it was never affected (it is stale for another reason: its
+  header comment says it needs a re-clone).
 
 ## The fix
 
@@ -76,29 +82,51 @@ for every pod on the node.
 
 ## Rolling it out
 
-New apps get it from the template. The existing clusters live in the app repos,
-so each repo needs the same block in its `deploy/database.yaml`. Until then,
-patch the live objects once (run from a machine with cluster access):
+New apps get it from the template. The existing clusters carry it in the `db/`
+YAMLs of their app repos (hansenberg-alumni-map, std-dive-logger-backend,
+start-hack, type-safety-history); the `db` workflow applies them. On 2026-12-01
+the five clusters on the VPS were also patched live with the same block
+(`kubectl patch --type merge`) and their pods recreated. `std-dive-logger-db-dr`
+runs on the Pi and needs no exemption.
 
-```bash
-PATCH='{"spec":{"podSecurityContext":{"runAsNonRoot":true,"runAsUser":26,"runAsGroup":26,"fsGroup":26,"seccompProfile":{"type":"RuntimeDefault"},"appArmorProfile":{"type":"Unconfined"}}}}'
-for c in hansenberg-alumni-map-dev/hansenberg-db hansenberg-alumni-map-prod/hansenberg-db \
-         start-hack/start-hack-db std-dive-logger-dev/std-dive-logger-db \
-         std-dive-logger-dev/std-dive-logger-db-dr type-safety-history/type-safety-history-db; do
-  kubectl -n "${c%/*}" patch cluster.postgresql.cnpg.io "${c#*/}" --type merge -p "$PATCH"
-done
-```
+Recreating a hung DB pod needs care (procedure used on 2026-12-01):
 
-The operator may not roll a stuck pod by itself. Delete it so it is recreated
-with the new context, one cluster at a time:
+1. **Copy the data dir first**: `/var/lib/rancher/k3s/storage/<pvc>_<ns>_<name>`
+   on the node (a few hundred MB, `tar --numeric-owner -cpf`). A restart makes
+   Postgres run crash recovery for real, which can expose damage the hang hid.
+2. Patch the Cluster (if the `db` workflow has not applied it yet).
+3. `kubectl -n <ns> delete pod <cluster>-1 --grace-period=1`. A plain delete
+   uses the pod's 1800 s grace period, a hung Postgres cannot finish its
+   shutdown checkpoint, and shortening the grace period afterwards did not take
+   effect (a pod sat in `Terminating` for 15+ minutes). If the old container is
+   still running after ~90 s, stop it through containerd:
+   `sudo crictl stop --timeout 1 $(sudo crictl ps --pod <sandbox> --state running --name '^postgres$' -q)`.
+   Never `--force --grace-period=0`: the new pod could start a second
+   postmaster on the same volume.
+4. Check the **new** pod (compare the pod uid, the name stays `<cluster>-1`):
+   `kubectl logs <pod> -c postgres` should show crash recovery finishing and
+   "ready to accept connections".
 
-```bash
-kubectl -n <namespace> delete pod <cluster>-1
-```
+### If crash recovery PANICs
 
-A later `kubectl apply` of the app's manifests should keep the patch (apply
-only removes fields it set itself), but a rebuild from the app repos will not
-have it, so add the block there too.
+`std-dive-logger-db` did, with `could not locate a valid checkpoint record at
+61/3C000060`: `pg_control` named a checkpoint there, but the WAL held an idle
+`RUNNING_XACTS` record and then zeros. Both files were last written before the
+restart (00:30 / 00:38), so the restart did not cause it. Repair, with the copy
+from step 1 in hand:
+
+1. Fence the instance, which stops Postgres and keeps the pod:
+   `kubectl annotate cluster.postgresql.cnpg.io <cluster> 'cnpg.io/fencedInstances=["<cluster>-1"]'`.
+2. `kubectl exec -it <cluster>-1 -c postgres -- sh`, then in
+   `/usr/lib/postgresql/18/bin`: `pg_waldump -p $PGDATA/pg_wal -s <lsn>` to see
+   what the WAL holds, and `pg_resetwal -n -D $PGDATA` for a dry run.
+3. Reset only if the WAL after the last checkpoint carries no transactions
+   (its `nextXid` equals the one in `pg_controldata`): `pg_resetwal -f -D $PGDATA`.
+4. Unfence (`kubectl annotate ... cnpg.io/fencedInstances-`), wait for Ready,
+   then take a logical dump (`pg_dump -Fc`) as an independent backup.
+
+A later `kubectl apply` of the app's manifests keeps a live patch (apply only
+removes fields it set itself), but a rebuild needs the block in the YAMLs.
 
 ## Verify
 
@@ -110,6 +138,23 @@ sudo journalctl -k --since "-10min" | grep 'apparmor="DENIED"' | grep -c 'comm="
 
 If the denials stop but a pod stays stuck, the AppArmor theory is wrong for
 that pod and the cause is something else.
+
+## Fast shutdown: `smartShutdownTimeout: 0`
+
+All cluster YAMLs also set `smartShutdownTimeout: 0`. Per the CRD, CNPG first
+asks Postgres for a *smart* shutdown and waits up to `smartShutdownTimeout`
+(default 180 s) for sessions to end before it requests the fast one (`stopDelay`
+default 1800 s in total). The kubelet's graceful node shutdown gives regular pods
+only 30 s (`k3s_shutdown_grace_period` 45 s, `roles/common`), so on a reboot the
+window runs out while Postgres still waits for sessions, and the pod is likely
+killed before the fast shutdown: crash recovery on every start. With `0` the
+instance goes straight to the fast shutdown (checkpoint, then exit).
+
+The live clusters still have the default 180 (checked 2026-12-01); the `db`
+workflow applies the YAMLs. Verify at the next reboot: each Postgres log should
+say `database system was shut down at ...`, not `was not properly shut down;
+automatic recovery in progress`. Whether unclean shutdowns contributed to the
+std-dive-logger WAL damage is not established.
 
 ## Removing the workaround
 

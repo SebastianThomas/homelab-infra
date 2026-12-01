@@ -490,6 +490,10 @@ so there is nothing to uncordon.
   rebooted with it, check
   `sudo journalctl -k -b | grep -c 'Buffer eviction failed'` first:
   [`docs/qxl-reboot-hang.md`](docs/qxl-reboot-hang.md).
+- CNPG clusters set `smartShutdownTimeout: 0` (see the `_template`): with the
+  180 s default the 30 s shutdown budget is spent waiting for sessions and
+  Postgres is likely killed before its fast shutdown:
+  [`docs/postgres-apparmor.md`](docs/postgres-apparmor.md#fast-shutdown-smartshutdowntimeout-0).
 
 ## Backups
 

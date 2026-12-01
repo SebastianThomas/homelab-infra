@@ -157,6 +157,20 @@ datastore). Their scrapes **and** matching alert rules are disabled in the
 values, so there are no permanently-down targets. `kubelet`, `cadvisor`,
 `kube-apiserver` and CoreDNS are scraped normally.
 
+## Chart upgrades and CRDs
+
+The stack chart sets `crds.plain: true`: the CRDs are installed once by `helm
+install` and Helm never upgrades them. A bump that adds a CRD then leaves the
+operator crash-looping (`failed to wait for vtagent caches to sync`): seen on
+2026-12-01 after 0.91.2 → 0.99.1, because operator chart 0.68 added `VTAgent`.
+`crds.upgrade` in the values runs a pre-upgrade hook Job (`kubectl apply
+--server-side`) that re-applies the chart's CRDs on every upgrade. The kubectl
+image tag is pinned because the empty default resolves to `v1.36.4+k3s1`, which
+is not a valid tag. If the Job cannot start (the cleanup Job already hit the
+63-character name limit), `helm upgrade` fails at the hook and the last release
+keeps running: look at `kubectl -n monitoring get jobs,pods | grep upgrade-crds`
+and the `helm-install-…` job log.
+
 ## Debugging the install
 
 ```bash

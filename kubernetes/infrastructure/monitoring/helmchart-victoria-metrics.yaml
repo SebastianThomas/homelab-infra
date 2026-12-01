@@ -42,6 +42,15 @@ spec:
       crds:
         cleanup:
           enabled: false
+        # Plain CRDs are only installed by `helm install`; this hook Job re-applies them on every upgrade.
+        upgrade:
+          enabled: true
+          # The CRDs came from helm's install, so the apply has to take over their fields.
+          forceConflicts: true
+          kubectl:
+            image:
+              # The empty default resolves to the server version (v1.36.4+k3s1), which is no valid image tag.
+              tag: v1.37.2
       resources:
         requests: { cpu: 25m, memory: 64Mi }
         limits: { memory: 192Mi }
