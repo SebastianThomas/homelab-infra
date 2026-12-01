@@ -16,6 +16,10 @@ common_manage_etc_hosts: true
 # needs it. Harmless if unused.
 common_load_wireguard: true
 
+# Keep the qxl virtual GPU driver from loading (Strato VPS only, set per host in
+# the inventory). A stalled qxl blocks PID 1 on shutdown: docs/qxl-reboot-hang.md.
+common_blacklist_qxl: false
+
 # inotify ceilings. systemd defaults to 128 instances, which a k3s node with a
 # few dozen pods exhausts ("failed to create fsnotify watcher: too many open
 # files"). Both are limits, not allocations - raise freely, nothing is reserved.

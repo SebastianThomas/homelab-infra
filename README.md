@@ -485,8 +485,10 @@ so there is nothing to uncordon.
 - Pods that were mid-termination can linger briefly as `Failed` after boot;
   the pod GC controller clears them.
 - A reboot can **hang** on kernel 7.0 (QXL virtual GPU stalls PID 1; node dead
-  until hard-stopped in the Strato portal). Check
-  `journalctl -k -b | grep -c 'Buffer eviction failed'` first:
+  until hard-stopped in the Strato portal). `roles/common` blacklists the driver
+  (`common_blacklist_qxl`, effective from the next boot); until the node has
+  rebooted with it, check
+  `sudo journalctl -k -b | grep -c 'Buffer eviction failed'` first:
   [`docs/qxl-reboot-hang.md`](docs/qxl-reboot-hang.md).
 
 ## Backups

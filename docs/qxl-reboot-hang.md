@@ -40,20 +40,42 @@ in-cluster monitoring cannot alert about it.
 ## Before a planned reboot
 
 ```bash
-journalctl -k -b | grep -c 'Buffer eviction failed'
+sudo journalctl -k -b | grep -c 'Buffer eviction failed'
 ```
 
-Non-zero means the GPU is already stalled: expect the reboot to hang and have
-the Strato portal ready (stop, then start the server OS).
+Needs `sudo`: without it the journal hides kernel messages and the count is a
+misleading 0. Non-zero means the GPU is already stalled: expect the reboot to
+hang and have the Strato portal ready (stop, then start the server OS). This
+also applies to the first reboot after the mitigation below. In the first hour
+or so after a boot the count was 0 (errors began 79 minutes in).
 
-## Options (none applied yet)
+## Mitigation: blacklist the qxl driver
 
-1. **Blacklist `qxl` in the guest:** `/etc/modprobe.d/blacklist-qxl.conf` with
-   `blacklist qxl`, then `update-initramfs -u`. Reported as a workaround in the
-   Ubuntu bug ("hopefully" stops it). The console falls back to the legacy VGA
-   text console; after the first reboot, check that the Strato console still
-   shows the login prompt. SSH is unaffected either way.
-2. **Ask Strato to switch the VM's graphics to standard VGA.** Proxmox users do
+`common_blacklist_qxl: true` is set for `kube-cp-01` in `ansible/inventory/hosts.yml`.
+`roles/common` then writes `/etc/modprobe.d/blacklist-qxl.conf` (`blacklist qxl`)
+and rebuilds the initramfs for all installed kernels. Apply with `provision`
+(`limit: k3s_cp`). It takes effect at the next boot; the running driver is not
+unloaded.
+
+The only evidence that this works is one comment in the Ubuntu bug ("hopefully"
+stops it), so confirm after the next boot and over the following days:
+
+```bash
+lsmod | grep -c '^qxl'                                    # 0
+sudo journalctl -k -b | grep -c 'Buffer eviction failed'  # 0
+```
+
+Also open the Strato console: it should still show the login prompt (legacy VGA
+text). If it is blank, the console is only a lost break-glass tool; SSH works.
+To undo (setting the variable to `false` does not remove the file):
+
+```bash
+sudo rm /etc/modprobe.d/blacklist-qxl.conf && sudo update-initramfs -u -k all
+```
+
+## Other options (not applied)
+
+1. **Ask Strato to switch the VM's graphics to standard VGA.** Proxmox users do
    this for the same bug; it cannot be done from inside the guest.
-3. **Wait for the kernel fix** (patch above, no release known).
-4. **Alert from outside:** an external ping/HTTP check on `homelab.sthomas.ch`.
+2. **Wait for the kernel fix** (patch above, no release known).
+3. **Alert from outside:** an external ping/HTTP check on `homelab.sthomas.ch`.

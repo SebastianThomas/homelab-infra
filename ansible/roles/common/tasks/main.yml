@@ -84,6 +84,24 @@
   failed_when: false          # built-in on some kernels, or loaded at boot; not fatal
   when: common_load_wireguard | bool
 
+# Why qxl is blacklisted: the Strato VPS has a QXL virtual GPU. On kernel 7.0 it
+# can stall ("[TTM] Buffer eviction failed") and then blocks PID 1 on shutdown,
+# so a reboot hangs until the server is hard-stopped in the Strato portal
+# (docs/qxl-reboot-hang.md). Without the driver the console falls back to VGA
+# text and SSH is unaffected. Takes effect at the next boot; qxl is not unloaded
+# while the node runs.
+- name: Keep the qxl virtual GPU driver from loading
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/blacklist-qxl.conf
+    content: |
+      # Managed by Ansible - roles/common. Why: docs/qxl-reboot-hang.md
+      blacklist qxl
+    owner: root
+    group: root
+    mode: "0644"
+  when: common_blacklist_qxl | bool
+  notify: Rebuild initramfs
+
 # --- Kernel tunables --------------------------------------------------
 # containerd, the kubelet and every controller that watches files open inotify
 # instances as root, and systemd's default ceiling of 128 runs out on a node

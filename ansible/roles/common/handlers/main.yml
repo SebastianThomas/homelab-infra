@@ -6,3 +6,9 @@
   ansible.builtin.systemd:
     name: systemd-logind
     state: restarted
+
+# The initramfs keeps its own copy of /etc/modprobe.d and loads GPU drivers early,
+# so rebuild it for every installed kernel or the blacklist is ignored at boot.
+- name: Rebuild initramfs
+  ansible.builtin.command: update-initramfs -u -k all
+  changed_when: true

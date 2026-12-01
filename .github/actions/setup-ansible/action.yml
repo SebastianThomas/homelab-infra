@@ -10,7 +10,8 @@ runs:
   steps:
     - uses: actions/setup-python@v7
       with:
-        python-version: "3.15"
+        # Bumped by Renovate in its own PR (renovate.json5); merge it only when its lint run is green.
+        python-version: "3.14"
 
     - uses: astral-sh/setup-uv@v10.4.0
       with:

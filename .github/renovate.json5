@@ -44,6 +44,15 @@
       minimumReleaseAge: '3 days',
       minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
+    // Python for the CI Ansible: own PR, re-based whenever main moves so CI re-tests it with the
+    // newest Ansible. It stays red while Ansible cannot run on the new Python (3.15 with
+    // ansible-core 2.21 on 2026-12-01) and turns green once it can; merge it then. No pin to forget.
+    {
+      matchDepNames: ['python'],
+      groupName: 'python',
+      automerge: false,
+      rebaseWhen: 'behind-base-branch',
+    },
     // K3s: never auto-merge - a node reboot / API bump is involved.
     {
       matchDepNames: ['k3s-io/k3s'],
