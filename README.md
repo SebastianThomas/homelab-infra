@@ -484,6 +484,10 @@ so there is nothing to uncordon.
   `k3s kubectl get --raw "/api/v1/nodes/<node>/proxy/configz" | jq .kubeletconfig.shutdownGracePeriod`.
 - Pods that were mid-termination can linger briefly as `Failed` after boot;
   the pod GC controller clears them.
+- A reboot can **hang** on kernel 7.0 (QXL virtual GPU stalls PID 1; node dead
+  until hard-stopped in the Strato portal). Check
+  `journalctl -k -b | grep -c 'Buffer eviction failed'` first:
+  [`docs/qxl-reboot-hang.md`](docs/qxl-reboot-hang.md).
 
 ## Backups
 

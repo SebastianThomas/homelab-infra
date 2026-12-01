@@ -24,6 +24,15 @@ spec:
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 512Mi }
+  # Keep: Ubuntu 26.04's AppArmor blocks Postgres' SIGURG wake-ups, see docs/postgres-apparmor.md.
+  podSecurityContext:
+    appArmorProfile: { type: Unconfined }
+    # Restated because setting podSecurityContext replaces the operator's defaults.
+    runAsNonRoot: true
+    runAsUser: 26
+    runAsGroup: 26
+    fsGroup: 26
+    seccompProfile: { type: RuntimeDefault }
   bootstrap:
     initdb:
       database: myapp
