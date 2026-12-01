@@ -12,6 +12,11 @@
   prConcurrentLimit: 5,
   labels: ['dependencies'],
 
+  // Every PR lands in my assigned and review-requested lists, auto-merged ones included.
+  assignees: ['SebastianThomas'],
+  reviewers: ['SebastianThomas'],
+  assignAutomerge: true,
+
   // Renovate's kubernetes manager has no default file list.
   kubernetes: {
     managerFilePatterns: [
@@ -19,12 +24,16 @@
     ],
   },
 
+  // Auto-merged rules wait until a release is 3 days old, so a broken or compromised one can
+  // be yanked first. Updates without a release date (some digests) are not held back forever.
   packageRules: [
     // Digest + patch bumps for our own-ish infra images: auto-merge.
     {
       matchManagers: ['kubernetes'],
       matchUpdateTypes: ['digest', 'patch'],
       automerge: true,
+      minimumReleaseAge: '3 days',
+      minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     // GitHub Actions: pin, group, auto-merge minor/patch.
     {
@@ -32,6 +41,8 @@
       matchUpdateTypes: ['minor', 'patch', 'digest'],
       groupName: 'github-actions',
       automerge: true,
+      minimumReleaseAge: '3 days',
+      minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     // K3s: never auto-merge - a node reboot / API bump is involved.
     {
