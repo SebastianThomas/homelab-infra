@@ -1,7 +1,12 @@
 ---
-- name: Install unattended-upgrades
+# update-notifier-common writes /var/run/reboot-required, the file kured watches to know a
+# reboot is due; distro-info is read below to notice a release that no longer gets updates.
+- name: Install unattended-upgrades and its helpers
   ansible.builtin.apt:
-    name: unattended-upgrades
+    name:
+      - unattended-upgrades
+      - update-notifier-common
+      - distro-info
     state: present
   when: unattended_upgrades_enabled | bool
 
@@ -35,3 +40,38 @@
     - apt-daily.timer
     - apt-daily-upgrade.timer
   when: unattended_upgrades_enabled | bool
+
+# A package upgrade (or a release upgrade) can leave another apt.conf.d file that wins over ours.
+- name: Read the effective apt settings
+  ansible.builtin.command: apt-config dump
+  register: unattended_upgrades_effective
+  changed_when: false
+  when: unattended_upgrades_enabled | bool
+
+- name: Check that the daily upgrade is on and unattended-upgrades never reboots by itself
+  ansible.builtin.assert:
+    that:
+      - unattended_upgrades_effective.stdout is search('APT::Periodic::Unattended-Upgrade "1";')
+      - unattended_upgrades_effective.stdout is not search('Unattended-Upgrade::Automatic-Reboot "true";')
+    fail_msg: Another apt.conf.d file overrides the patching settings (see `apt-config dump`).
+  when: unattended_upgrades_enabled | bool
+
+- name: Read the releases that still get security updates
+  ansible.builtin.command: "{{ ansible_facts.distribution | lower }}-distro-info --supported"
+  register: unattended_upgrades_supported
+  changed_when: false
+  failed_when: false
+  when:
+    - unattended_upgrades_enabled | bool
+    - ansible_facts.distribution in ['Ubuntu', 'Debian']
+
+- name: Warn that this release no longer gets security updates
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ inventory_hostname }} runs {{ ansible_facts.distribution }}
+      {{ ansible_facts.distribution_release }}, which is no longer supported. Automatic
+      security updates (and so automatic reboots) cannot work until the OS is upgraded or reinstalled.
+  when:
+    - unattended_upgrades_supported is not skipped
+    - unattended_upgrades_supported.rc == 0
+    - ansible_facts.distribution_release not in unattended_upgrades_supported.stdout_lines

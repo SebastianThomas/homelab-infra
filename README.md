@@ -495,6 +495,31 @@ so there is nothing to uncordon.
   Postgres is likely killed before its fast shutdown:
   [`docs/postgres-apparmor.md`](docs/postgres-apparmor.md#fast-shutdown-smartshutdowntimeout-0).
 
+## Automatic updates and reboots
+
+Every node (`hosts: all`) patches itself; nothing is done by hand.
+
+- **Updates:** the `unattended_upgrades` role enables the daily apt cycle with
+  the Ubuntu/Debian **security** pocket only (`apt-daily-upgrade.timer`, about
+  06:30 local time). It never reboots by itself (`Automatic-Reboot "false"`).
+- **Reboots:** `update-notifier-common` writes `/var/run/reboot-required`, and
+  [kured](kubernetes/infrastructure/kured) reboots the node when it appears: one
+  node at a time, only 04:00-05:00 UTC, draining for up to 15 min and then
+  forcing. kured runs on both nodes (the worker through a toleration).
+- **Not covered:** K3s (Renovate PR, then `provision`), container images, and
+  third-party apt repos (Tailscale, Docker).
+- **Release support:** non-LTS Ubuntu releases stop getting security updates after
+  about 9 months, and then nothing here can patch the node. `provision` prints a
+  `WARNING` for such a host (the Pi's Ubuntu 25.04, since January 2026); use LTS.
+  `provision` also fails if another `apt.conf.d` file turns the daily upgrade off
+  or enables `Automatic-Reboot`.
+- **Check a node:** `systemctl list-timers 'apt-daily*'`,
+  `tail /var/log/unattended-upgrades/unattended-upgrades.log`, and
+  `kubectl -n kured logs ds/kured --tail=5` (one `Reboot not required` per night).
+- **Caveat:** a release upgrade (`do-release-upgrade`) replaced the managed
+  `50unattended-upgrades` with the stock file on 2026-11-30. The next `provision`
+  restores it.
+
 ## Backups
 
 Git holds **configuration**. Runtime **state** on `kube-cp-01` — everything
