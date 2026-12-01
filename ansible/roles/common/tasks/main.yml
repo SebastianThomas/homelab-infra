@@ -234,3 +234,66 @@
     # it for exit-node throughput, but on the VPS's virtio NIC it corrupts
     # *forwarded* traffic - external clients could reach the host (SSH, tiny
     # GETs) but not anything routed on to a pod (headscale /key, app ingress).
+
+# --- SSH --------------------------------------------------------------
+# Key-only, no root, no X11. `10-hardening.conf` sorts before cloud-init's 50-/60- drop-ins and sshd keeps the
+# first value it sees for a keyword, so these win. The file is checked with `sshd -t` before it replaces the old one.
+- name: Harden sshd (no root login, no passwords, no X11 forwarding)
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible - roles/common.
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      X11Forwarding no
+    validate: /usr/sbin/sshd -t -f %s
+  when: common_ssh_hardening | bool
+  notify: Reload ssh
+
+- name: Read the effective sshd settings
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: common_sshd_effective
+  changed_when: false
+  when: common_ssh_hardening | bool
+
+- name: Check that sshd really applies the hardening (the Include of sshd_config.d could be missing)
+  ansible.builtin.assert:
+    that:
+      - common_sshd_effective.stdout is search('^permitrootlogin no$', multiline=True)
+      - common_sshd_effective.stdout is search('^passwordauthentication no$', multiline=True)
+      - common_sshd_effective.stdout is search('^x11forwarding no$', multiline=True)
+    fail_msg: sshd does not apply /etc/ssh/sshd_config.d/10-hardening.conf.
+  when: common_ssh_hardening | bool
+
+# Root login is off, so these keys can never be used; they would only linger as standing credentials.
+- name: Remove root's authorized_keys
+  ansible.builtin.file:
+    path: /root/.ssh/authorized_keys
+    state: absent
+  when: common_ssh_remove_root_keys | bool
+
+# --- Docker -----------------------------------------------------------
+# K3s runs its own containerd; a leftover Docker daemon is extra attack surface (its socket is root-equivalent).
+# Only the services are stopped: /var/lib/docker (old compose Postgres volumes) is not touched.
+- name: Look for the Docker daemon
+  ansible.builtin.stat:
+    path: /usr/bin/dockerd
+  register: common_dockerd
+  when: common_disable_docker | bool
+
+- name: Stop and disable the unused Docker daemon, its socket and its containerd
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop:
+    - docker.socket
+    - docker.service
+    - containerd.service
+  when:
+    - common_disable_docker | bool
+    - common_dockerd.stat.exists

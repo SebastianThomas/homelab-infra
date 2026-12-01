@@ -26,3 +26,12 @@ common_blacklist_qxl: false
 # Only ever raise these: a value below the distro default would be a regression.
 common_inotify_max_user_instances: 512
 common_inotify_max_user_watches: 524288
+
+# SSH: key-only, no root login, no X11 (sshd_config.d/10-hardening.conf, checked with `sshd -t`),
+# and delete root's authorized_keys (root login is off, so they can never be used).
+common_ssh_hardening: true
+common_ssh_remove_root_keys: true
+
+# Stop and disable the Docker daemon (K3s has its own containerd). /var/lib/docker is left alone.
+# Opt in per host in the inventory.
+common_disable_docker: false

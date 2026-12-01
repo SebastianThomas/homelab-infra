@@ -554,6 +554,26 @@ Every node (`hosts: all`) patches itself; nothing is done by hand.
   `50unattended-upgrades` with the stock file on 2026-11-30. The next `provision`
   restores it.
 
+## Host hardening
+
+`roles/common` keeps these in code:
+
+- **SSH:** key-only, no root login, no X11 forwarding
+  (`sshd_config.d/10-hardening.conf`, checked with `sshd -t` before it is written,
+  then `sshd -T` must show it; `common_ssh_hardening`). Root's `authorized_keys` is
+  removed (`common_ssh_remove_root_keys`): while root login is off they can never be
+  used. Root's *password* is a console-only credential; change it in the Strato
+  console.
+- **No SSH rate-limit rule, on purpose:** OpenSSH 9.8+ already penalises abusive
+  sources (`sshd -T | grep persourcepenalties`), and a `ufw limit` rule could lock out
+  your own parallel sessions or CI.
+- **Docker** (`common_disable_docker`, on for `kube-cp-01`): the daemon, its socket and
+  the system containerd are stopped and disabled, K3s has its own containerd.
+  `/var/lib/docker` is untouched: it still holds the legacy sonar-protocol and
+  start-hack Postgres volumes.
+- **Left alone deliberately:** the journal (about 3 GB; it is the login history) and
+  the containerd image store (51 GB of a 581 GB disk).
+
 ## Backups
 
 Git holds **configuration**. Runtime **state** on `kube-cp-01` — everything

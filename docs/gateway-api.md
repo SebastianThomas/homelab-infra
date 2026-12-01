@@ -14,6 +14,11 @@ HTTPRoute (app namespace) ─parentRef─▶ Gateway "traefik-gateway" (kube-sys
                               Service ──▶ Pods
 ```
 
+The ports in the diagram are the pod's internal ones. The `web` redirect sends
+visitors to the public `:443` (`to=:443` in `helmchartconfig.yaml`); naming the
+`websecure` entrypoint made Traefik send them to `:8443`, which is not public.
+Check with `curl -sI http://<host>/` (the `Location` must not contain `:8443`).
+
 ## What provides what
 
 | Piece | Source | Notes |

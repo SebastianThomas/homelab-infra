@@ -7,6 +7,12 @@
     name: systemd-logind
     state: restarted
 
+# A reload keeps the running sshd and its sessions; the unit is `ssh` on Debian and Ubuntu.
+- name: Reload ssh
+  ansible.builtin.systemd:
+    name: ssh
+    state: reloaded
+
 # The initramfs keeps its own copy of /etc/modprobe.d and loads GPU drivers early,
 # so rebuild it for every installed kernel or the blacklist is ignored at boot.
 - name: Rebuild initramfs
