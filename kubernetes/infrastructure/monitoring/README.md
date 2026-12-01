@@ -171,6 +171,22 @@ is not a valid tag. If the Job cannot start (the cleanup Job already hit the
 keeps running: look at `kubectl -n monitoring get jobs,pods | grep upgrade-crds`
 and the `helm-install-…` job log.
 
+## After a reboot: leftover pods and AppArmor
+
+- A graceful node shutdown leaves the old pods behind as `Succeeded`/`Failed`
+  (`DisruptionTarget`). The VM operator then refuses to reconcile
+  (`pod phase=Succeeded … imminent node shutdown`) and vmagent/vmalert/vmauth
+  stay stale. `roles/k3s_cp` sets `terminated-pod-gc-threshold=20`: K3s keeps
+  only the 20 newest terminated pods and removes the oldest first, which usually
+  clears the old VM pods. If the operator still reports it, delete them:
+  `kubectl -n monitoring delete pods --field-selector=status.phase=Succeeded`.
+- vmagent, vmalert and the internal vmauth run with
+  `securityContext.appArmorProfile: Unconfined`: they send `SIGHUP` to themselves
+  on a config reload, which Ubuntu 26.04's AppArmor denies
+  ([`docs/postgres-apparmor.md`](../../../docs/postgres-apparmor.md)). Check
+  after a deploy that the field reached the pods:
+  `kubectl -n monitoring get pod -l app.kubernetes.io/name=vmagent -o jsonpath='{.items[*].spec.securityContext}'`.
+
 ## Debugging the install
 
 ```bash

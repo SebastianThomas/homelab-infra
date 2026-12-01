@@ -75,17 +75,31 @@ spec:
           requests: { cpu: 100m, memory: 256Mi }
           limits: { memory: 900Mi }
 
+    # vmagent, vmalert and the internal vmauth reload their config by sending SIGHUP to themselves, which
+    # Ubuntu 26.04's AppArmor denies (docs/postgres-apparmor.md, "Other workloads"). The pods carry no other
+    # security context today, so only the AppArmor profile is set.
     vmagent:
       spec:
+        securityContext:
+          appArmorProfile: { type: Unconfined }
         resources:
           requests: { cpu: 50m, memory: 128Mi }
           limits: { memory: 320Mi }
 
     vmalert:
       spec:
+        securityContext:
+          appArmorProfile: { type: Unconfined }
         resources:
           requests: { cpu: 25m, memory: 64Mi }
           limits: { memory: 128Mi }
+
+    # The chart's internal vmauth (templates/vmauth/internal.yaml) takes its spec from `internal.vmauth.spec`.
+    internal:
+      vmauth:
+        spec:
+          securityContext:
+            appArmorProfile: { type: Unconfined }
 
     alertmanager:
       # Runs with the chart's default "blackhole" receiver - alerts are visible

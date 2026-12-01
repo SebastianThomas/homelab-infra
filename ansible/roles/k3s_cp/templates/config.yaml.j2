@@ -39,6 +39,11 @@ kubelet-arg:
   - "eviction-hard=memory.available<100Mi,nodefs.available<10%,imagefs.available<10%"
   # Merge in shutdownGracePeriod* - graceful node shutdown (roles/k3s_cp).
   - "config=/etc/rancher/k3s/kubelet.config"
+
+# Every graceful node shutdown leaves the old pods as Succeeded/Failed (DisruptionTarget). The default
+# threshold (12500) keeps them for ever, and the VictoriaMetrics operator refuses to reconcile past one.
+kube-controller-manager-arg:
+  - "terminated-pod-gc-threshold=20"
 {% if k3s_resolv_conf_manage | bool %}
 resolv-conf: /etc/rancher/k3s/resolv.conf
 {% endif %}

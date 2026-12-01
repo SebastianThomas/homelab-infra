@@ -48,9 +48,30 @@ exempts it. The node-wide AppArmor setup is left untouched.
   that were only hung (hansenberg dev/prod, start-hack, type-safety-history)
   came up with clean crash recovery, `unconfined` processes and no further
   Postgres denials. `std-dive-logger-db` had separate WAL damage (below).
-  `std-dive-logger-db-dr` runs on the Pi, which still has the older OS and
-  AppArmor 4, so it was never affected (it is stale for another reason: its
-  header comment says it needs a re-clone).
+  `std-dive-logger-db-dr` runs on the Pi (Ubuntu 25.04, kernel 6.14). Its
+  processes carry the same stacked label, yet it replicated there for five days
+  (2026-09-02 to 09-07) without hanging, so the label alone is harmless and the
+  denials come from how AppArmor 5 / kernel 7.0 evaluate it. It is stale for
+  another reason: its header comment says it needs a re-clone.
+
+## Other workloads hit by the same cause (2026-12-01)
+
+Every rule of the default profile that names its own label stops matching, not
+only the `SIGURG` one:
+
+- **VictoriaMetrics** `vmagent`, `vmalert` and `vmauth` send `SIGHUP` to
+  themselves on a config reload and exit with `cannot send SIGHUP to itself:
+  permission denied` (`CrashLoopBackOff`).
+- **kochbuch Mongo** (`mongo:8.0`, starts as root): the entrypoint's
+  `chown --dereference /proc/1/fd/1` needs `ptrace` read on PID 1, which is
+  denied the same way (exit 2, `CrashLoopBackOff`).
+- Go services such as the headplane healthcheck and headscale are denied
+  `SIGURG` but keep working.
+
+Fixes in the YAMLs: the monitoring values set `securityContext.appArmorProfile:
+Unconfined` on vmagent, vmalert and the internal vmauth (those pods have no
+other security context today), and kochbuch runs Mongo as uid 999, which skips
+the root entrypoint and keeps AppArmor on for it.
 
 ## The fix
 
