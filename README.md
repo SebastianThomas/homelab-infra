@@ -433,6 +433,40 @@ does that with the annotations in
 [`kubernetes/apps/_template/namespace.yaml`](kubernetes/apps/_template/namespace.yaml)
 (`location=home` selector + the `edge` toleration).
 
+### Reinstalling a node (same name)
+
+For a worker that was reflashed. K3s and Headscale remember the old install and
+reject the new one, so clear that first (while the old node is still up):
+
+1. Remove what is pinned to it. A namespace with the `location=home` selector
+   waits `Pending` until the node is back; the std-dive-logger DR standby has to
+   go (its PVC goes with it): `kubectl -n std-dive-logger-dev delete
+   cluster.postgresql.cnpg.io std-dive-logger-db-dr`.
+2. On kube-cp-01:
+
+   ```bash
+   kubectl delete node kube-worker-01
+   kubectl -n kube-system delete secret kube-worker-01.node-password.k3s   # a reinstalled agent has a new password
+   kubectl -n headscale exec deploy/headscale -- headscale nodes delete -i <id>   # id from `headscale nodes list`
+   ```
+
+   Without the last one the new node registers as `kube-worker-01-xxxx`. Register
+   it under the **`infra`** user (the old Pi sat under `sebas`).
+3. Before flashing, update the Pi's bootloader (`sudo rpi-eeprom-update -a`;
+   Ubuntu requires a minimum EEPROM for the Pi 4 and 5). Flash a **second** SD
+   card with Raspberry Pi Imager (Ubuntu Server LTS, 64-bit) so the old card
+   stays as rollback, and put
+   [`docs/pi-user-data.example.yaml`](docs/pi-user-data.example.yaml) on its boot
+   partition as `user-data` (hostname, ops user, both SSH keys).
+4. Wait for `cloud-init status --wait` (first boot runs apt for a few minutes),
+   then continue with the tailnet step above, approve the exit routes, and run
+   **`provision` `limit: kube-worker-01`**. WireGuard needs nothing new: the key
+   comes from `WG_PRIVATE_KEYS` and the VPS keeps the same peer.
+5. Re-create what you removed in step 1 through its workflow (`db` for the DR),
+   and `ssh-keygen -R` the node's name on your laptop.
+6. Rollback: put the old card back; its agent re-registers by itself once the
+   node-password secret is gone.
+
 ### If the pod mesh (wg0) is down when kube-cp-01 boots
 
 k3s is ordered `After=wg-quick@wg0` and `flannel-iface: wg0`. `wg0` is a static

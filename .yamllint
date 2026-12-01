@@ -13,3 +13,5 @@ rules:
 ignore: |
   kubeconfig/
   .venv/
+  # cloud-init needs the literal `#cloud-config` first line, which the comments rule rejects.
+  docs/pi-user-data.example.yaml

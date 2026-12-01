@@ -108,7 +108,8 @@ YAMLs of their app repos (hansenberg-alumni-map, std-dive-logger-backend,
 start-hack, type-safety-history); the `db` workflow applies them. On 2026-12-01
 the five clusters on the VPS were also patched live with the same block
 (`kubectl patch --type merge`) and their pods recreated. `std-dive-logger-db-dr`
-runs on the Pi and needs no exemption.
+runs on the Pi (Ubuntu 25.04 so far) and needs the exemption only once the Pi
+is reinstalled with 26.04; its YAML already carries it.
 
 Recreating a hung DB pod needs care (procedure used on 2026-12-01):
 

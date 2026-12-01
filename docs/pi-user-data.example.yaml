@@ -1,0 +1,21 @@
+#cloud-config
+# Example cloud-init user-data for the Raspberry Pi worker (Ubuntu Server LTS, 64-bit).
+# Copy it to the SD card's boot partition (`system-boot`, /boot/firmware on the Pi) as `user-data`
+# after flashing, and fill in the two placeholders. It does steps 1-2 of README "Adding a worker
+# node"; the tailnet join stays manual because it needs a one-time pre-auth key.
+---
+hostname: kube-worker-01 # the inventory name; set before tailscale registers it
+manage_etc_hosts: true
+ssh_pwauth: false
+disable_root: true
+users:
+  - name: "<ANSIBLE_SSH_USER>" # the value of the ANSIBLE_SSH_USER secret
+    gecos: ops user
+    groups: [sudo]
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      # BOTH keys: with only the CI key you cannot reach the node yourself when CI is down.
+      - "<public key matching the SSH_PRIVATE_KEY secret>"
+      - "<your own public key>"
