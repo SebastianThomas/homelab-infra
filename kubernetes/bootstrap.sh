@@ -12,9 +12,9 @@ set -euo pipefail
 
 # --- pinned upstream operator versions (Renovate-managed) -------------------
 # renovate: datasource=github-releases depName=cert-manager/cert-manager
-CERT_MANAGER_VERSION="v1.21.3"
+CERT_MANAGER_VERSION="v1.22.0"
 # renovate: datasource=github-releases depName=cloudnative-pg/cloudnative-pg
-CNPG_VERSION="1.30.2"
+CNPG_VERSION="1.31.0"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
