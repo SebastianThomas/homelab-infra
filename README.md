@@ -309,7 +309,7 @@ Full walkthrough: [`kubernetes/apps/README.md`](kubernetes/apps/README.md).
 | `kubernetes/infrastructure/` | cluster-wide services (Gateway/Traefik, TLS, DB operator, Headscale, monitoring, app-deployer) |
 | `kubernetes/apps/_template/` | copy-paste source for an app repo's `deploy/` |
 | the app's own repo | **everything** for that app |
-| `betterstack/` | Better Stack monitors, status page entries, heartbeat and Prometheus integration, applied by the `betterstack` workflow |
+| `betterstack/` | Better Stack monitors, status page entries and heartbeat, applied by the `betterstack` workflow |
 
 Ansible never deploys anything under `kubernetes/`.
 
@@ -586,14 +586,17 @@ look) is set up in the web UI. What it shows is code: each monitor with a
 ### Alerts from inside the cluster
 
 Grafana is tailnet-only, so Better Stack cannot check it, and cert-manager has no URL
-to check. The in-cluster alerting watches them instead, and Alertmanager forwards to
-Better Stack
-([`vmalertmanagerconfig-betterstack.yaml`](kubernetes/infrastructure/monitoring/vmalertmanagerconfig-betterstack.yaml)):
+to check. The in-cluster alerting watches them instead, and Alertmanager reports to the
+Better Stack heartbeat `homelab alerting`
+([`vmalertmanagerconfig-betterstack.yaml`](kubernetes/infrastructure/monitoring/vmalertmanagerconfig-betterstack.yaml)).
+Prometheus webhooks would give one incident per alert, but need a paid plan.
 
-| From Alertmanager | To Better Stack | Alerts you when |
+| Alertmanager sends | The heartbeat | Alerts you when |
 |---|---|---|
-| every `severity: critical` alert | Prometheus integration `homelab alertmanager` | the alert fires (one incident each, closed when it resolves) |
-| `Watchdog` (always firing), every minute | heartbeat `homelab alerting` | it stops for 6 min, i.e. the alerting itself is down; quiet 04:00–05:30 UTC, the kured reboot window |
+| `Watchdog` (always firing), every minute | stays up | the pings stop for 6 min, i.e. the alerting itself is down |
+| any `severity: critical` alert, to `<url>/fail` | goes down, with the alerts as details; Watchdog pauses until none fires, then closes it | the alert fires |
+
+The heartbeat is quiet 04:00–05:30 UTC, the kured reboot window.
 
 Critical rules include the chart's defaults (disk or volume nearly full, kubelet down,
 …) plus [cert-manager](kubernetes/infrastructure/monitoring/vmrule-cert-manager.yaml)
@@ -602,18 +605,18 @@ Critical rules include the chart's defaults (disk or volume nearly full, kubelet
 tailnet pod without a ready pod for 15 min). Warnings stay in Grafana. Traefik needs no
 rule: every monitor above goes through it.
 
-The integration's and heartbeat's URLs are credentials. `apply.sh` never prints them;
-`deploy` reads them from the Better Stack API
-([`betterstack/alertmanager-secret.sh`](betterstack/alertmanager-secret.sh)) into the
-Secret `monitoring/alertmanager-betterstack`. Until that Secret exists, the two routes
-are skipped and nothing else changes.
+The heartbeat's URL is a credential. `apply.sh` never prints it; `deploy` reads it from
+the Better Stack API ([`betterstack/alertmanager-secret.sh`](betterstack/alertmanager-secret.sh))
+into the Secret `monitoring/alertmanager-betterstack`. Until that Secret exists, the two
+routes are skipped and nothing else changes.
 
 The `betterstack` workflow applies the file on every push to `main` that touches
 `betterstack/`, or by hand (tick **dry_run** to only see the plan).
 [`betterstack/apply.sh`](betterstack/apply.sh) creates or updates monitors matched by
 `pronounceable_name`, then their status page entries matched by monitor, then the
-heartbeats and Prometheus integrations matched by `name`. It never deletes: renaming or removing one in the file leaves the old one in Better Stack (listed
-as `unmanaged`), so delete it in the web UI. Field names and allowed values:
+heartbeats matched by `name`. It never deletes: renaming or removing one in the file
+leaves the old one in Better Stack (listed as `unmanaged`), so delete it in the web UI.
+Field names and allowed values:
 [create a monitor](https://betterstack.com/docs/uptime/api/create-a-new-monitor/),
 [create a status page resource](https://betterstack.com/docs/uptime/api/create-a-new-status-page-resource/).
 
@@ -626,8 +629,8 @@ One-time setup (web UI, not code):
    token and store it as `BETTERSTACK_API_TOKEN` in the `production` Environment.
 4. Push: `betterstack` logs `create`, `update` or `ok` for each item. Then run it by
    hand with **dry_run**: every line should say `ok`.
-5. Run `deploy` once `betterstack` has created the heartbeat and integration (it warns
-   `has no item` otherwise). Within a minute the heartbeat turns **Up**.
+5. Run `deploy` once `betterstack` has created the heartbeat (it warns
+   `has no heartbeat` otherwise). Within a minute the heartbeat turns **Up**.
 6. Optional: install the Better Stack app and try push on one monitor. It may need a
    paid Responder license; Slack covers the free plan either way.
 

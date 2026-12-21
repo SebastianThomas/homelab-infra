@@ -8,7 +8,7 @@ Metrics, logs and dashboards for the cluster, on the **VictoriaMetrics** stack
 | VM operator | `victoria-metrics-operator` | manages the CRs below; ships the `VM*` / `VL*` CRDs |
 | `vmsingle` | metrics TSDB (Prometheus-compatible) | 15d retention, 15Gi local-path PVC |
 | `vmagent` | scraper | discovers targets via `VMServiceScrape` / `VMNodeScrape` |
-| `vmalert` + `vmalertmanager` | recording + alerting rules | `severity: critical` alerts and the `Watchdog` heartbeat go to Better Stack ([`vmalertmanagerconfig-betterstack.yaml`](vmalertmanagerconfig-betterstack.yaml), see the [root README](../../../README.md#alerts-from-inside-the-cluster)); everything else is only visible in Grafana. |
+| `vmalert` + `vmalertmanager` | recording + alerting rules | `severity: critical` alerts and `Watchdog` go to a Better Stack heartbeat ([`vmalertmanagerconfig-betterstack.yaml`](vmalertmanagerconfig-betterstack.yaml), see the [root README](../../../README.md#alerts-from-inside-the-cluster)); everything else is only visible in Grafana. |
 | `vlsingle` | **VictoriaLogs** — logs store | 15d retention, 15Gi local-path PVC |
 | `victoria-logs-collector` | per-node log DaemonSet | tails container logs off `/var/log`, ships to `vlsingle` |
 | kube-state-metrics, node-exporter | standard exporters | |

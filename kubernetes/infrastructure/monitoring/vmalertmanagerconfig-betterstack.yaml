@@ -1,12 +1,12 @@
-# Alertmanager -> Better Stack. The URLs are credentials, so they sit in the Secret
-# alertmanager-betterstack, written by deploy (betterstack/alertmanager-secret.sh).
-# Until it exists the operator skips these configs and retries every minute.
+# Alertmanager -> the Better Stack heartbeat "homelab alerting" (free; Prometheus webhooks need a paid plan).
+# Its URLs are credentials, so they sit in the Secret alertmanager-betterstack, written by deploy
+# (betterstack/alertmanager-secret.sh). Until it exists the operator skips these configs and retries every minute.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMAlertmanagerConfig
 metadata:
   name: betterstack-heartbeat
 spec:
-  # Watchdog always fires; re-sending it every minute keeps the "homelab alerting" heartbeat up.
+  # Watchdog always fires; re-sending it every minute keeps the heartbeat up.
   route:
     receiver: heartbeat
     matchers: ['alertname = "Watchdog"']
@@ -24,14 +24,17 @@ kind: VMAlertmanagerConfig
 metadata:
   name: betterstack-incidents
 spec:
-  # One Better Stack incident per critical alert, closed when the alert resolves.
+  # A critical alert reports a heartbeat failure at once, with the alerts as the incident's details.
   route:
-    receiver: incidents
+    receiver: fail
     matchers: ['severity = "critical"']
-    group_by: ["..."]
     repeat_interval: 12h
   receivers:
-    - name: incidents
+    - name: fail
       webhook_configs:
-        - url_secret: { name: alertmanager-betterstack, key: incidents-url }
-          send_resolved: true
+        - url_secret: { name: alertmanager-betterstack, key: heartbeat-fail-url }
+          send_resolved: false
+  # Watchdog's pings would close that incident, so they pause until no critical alert fires.
+  inhibit_rules:
+    - source_matchers: ['severity = "critical"']
+      target_matchers: ['alertname = "Watchdog"']

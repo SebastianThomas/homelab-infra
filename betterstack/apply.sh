@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Create or update the Better Stack items in monitors.json: monitors (matched by pronounceable_name), their
-# status page entries (matched by monitor), heartbeats and Prometheus integrations (matched by name).
+# status page entries (matched by monitor) and heartbeats (matched by name).
 # Never deletes, and never prints the secret URLs Better Stack returns.
 # Usage: BETTERSTACK_API_TOKEN=<team "Incidents" token> betterstack/apply.sh [--dry-run] [monitors.json]
 set -euo pipefail
@@ -92,7 +92,7 @@ unmanaged() {
 
 jq -e '.monitors | length > 0' "$file" >/dev/null ||
   { echo "$file: needs a non-empty .monitors list" >&2; exit 1; }
-for l in monitors:pronounceable_name heartbeats:name prometheus_integrations:name; do
+for l in monitors:pronounceable_name heartbeats:name; do
   jq -e --arg l "${l%%:*}" --arg k "${l#*:}" '[(.[$l] // [])[] | .[$k]] | all(type == "string") and length == (unique | length)' \
     "$file" >/dev/null || { echo "$file: every item in .${l%%:*} needs a unique ${l#*:}" >&2; exit 1; }
 done
@@ -109,11 +109,6 @@ heartbeats='{"data":[]}'
 if jq -e 'has("heartbeats")' "$file" >/dev/null; then
   heartbeats=$(list /v5/heartbeats)
   check_dups "$heartbeats" name "$(names heartbeats name)" heartbeats
-fi
-integrations='{"data":[]}'
-if jq -e 'has("prometheus_integrations")' "$file" >/dev/null; then
-  integrations=$(list /v3/prometheus-integrations)
-  check_dups "$integrations" name "$(names prometheus_integrations name)" "Prometheus integrations"
 fi
 page=$(jq -r '.status_page.id // empty' "$file")
 resources='{"data":[]}'
@@ -175,8 +170,4 @@ fi
 if jq -e 'has("heartbeats")' "$file" >/dev/null; then
   sync /v5/heartbeats name "$heartbeats" "heartbeat: " < <(jq -c '.heartbeats[]' "$file")
   unmanaged "$heartbeats" name "$(names heartbeats name)" "heartbeat: "
-fi
-if jq -e 'has("prometheus_integrations")' "$file" >/dev/null; then
-  sync /v3/prometheus-integrations name "$integrations" "integration: " < <(jq -c '.prometheus_integrations[]' "$file")
-  unmanaged "$integrations" name "$(names prometheus_integrations name)" "integration: "
 fi

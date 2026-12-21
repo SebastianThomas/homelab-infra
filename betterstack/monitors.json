@@ -56,11 +56,7 @@
       "maintenance_to": "05:30:00"
     }
   ],
-  "prometheus_integrations": [
-    { "name": "homelab alertmanager" }
-  ],
   "alertmanager": {
-    "heartbeat": "homelab alerting",
-    "incidents": "homelab alertmanager"
+    "heartbeat": "homelab alerting"
   }
 }
