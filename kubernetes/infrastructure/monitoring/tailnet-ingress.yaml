@@ -64,7 +64,7 @@ spec:
     spec:
       containers:
         - name: tailscale
-          image: docker.io/tailscale/tailscale:v1.106.5
+          image: docker.io/tailscale/tailscale:v1.106.6
           env:
             # Registration only - once the state volume holds a node key,
             # tailscaled reconnects with that and ignores this.
@@ -116,7 +116,7 @@ spec:
             - name: dev-net-tun
               mountPath: /dev/net/tun
         - name: tls
-          image: docker.io/nginx:1.31.10-alpine
+          image: docker.io/nginx:1.31.11-alpine
           ports:
             - name: https
               containerPort: 443
