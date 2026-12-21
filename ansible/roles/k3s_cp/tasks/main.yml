@@ -125,6 +125,29 @@
   loop_control:
     label: "{{ item.name }}"
 
+# At their memory cap the pods can stall the whole node without an OOM kill or
+# an eviction (outage of 2026-12-21). See the script header.
+- name: Install the pod stall guard
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: pod-stall-guard, dest: /usr/local/sbin/pod-stall-guard, mode: "0755" }
+    - { src: pod-stall-guard.service, dest: /etc/systemd/system/pod-stall-guard.service, mode: "0644" }
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Restart the pod stall guard
+
+- name: Enable and start the pod stall guard
+  ansible.builtin.systemd:
+    name: pod-stall-guard
+    enabled: true
+    state: started
+    daemon_reload: true
+
 - name: Download the K3s install script
   ansible.builtin.get_url:
     url: "{{ k3s_install_script_url }}"

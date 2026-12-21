@@ -4,3 +4,9 @@
     name: k3s
     state: restarted
     daemon_reload: true
+
+- name: Restart the pod stall guard
+  ansible.builtin.systemd:
+    name: pod-stall-guard
+    state: restarted
+    daemon_reload: true

@@ -1,0 +1,45 @@
+#!/bin/bash
+# Kills one container when the pods stall on memory. At their shared cap (kubepods.slice memory.max) the kernel
+# drops and re-reads program files for ever instead of OOM-killing, and the disk reads freeze the node.
+# Usage: pod-stall-guard <percent> <seconds> - the stall ("full avg10") and how long it has to last.
+# Only bash builtins: starting a program can hang on the same disk.
+limit=$1 seconds=$2 slice=/sys/fs/cgroup/kubepods.slice since=
+tasks=/run/k3s/containerd/io.containerd.runtime.v2.task/k8s.io   # tmpfs
+shopt -s nullglob
+exec {never}<> <(:)
+
+# Sets name to namespace/pod/container, read from the container's runtime config.
+name_of() {
+  local id=${1##*/cri-containerd-} config='' key part
+  id=${id%.scope} name=''
+  { IFS= read -r -d '' config <"$tasks/$id/config.json"; } 2>/dev/null
+  for key in sandbox-namespace sandbox-name container-name; do
+    part='?'
+    [[ $config =~ \"io\.kubernetes\.cri\.$key\":\"([^\"]+)\" ]] && part=${BASH_REMATCH[1]}
+    name+=${name:+/}$part
+  done
+}
+
+kill_worst() {
+  local procs pid score name worst=0 victim=''
+  for procs in "$slice"/{,kubepods-*.slice/}kubepods-*pod*.slice/cri-containerd-*.scope/cgroup.procs; do
+    while read -r pid; do
+      # The kernel's own ranking: how far the process is above its container's memory request.
+      { read -r score <"/proc/$pid/oom_score"; } 2>/dev/null || continue
+      ((score > worst)) && worst=$score victim=${procs%/*}
+    done <"$procs"
+  done 2>/dev/null
+  [[ $victim ]] || { echo "pods stalled on memory, but found no container to kill"; return; }
+  name_of "$victim"
+  echo 1 >"$victim/cgroup.kill" &&
+    echo "pods stalled on memory for ${seconds}s (full avg10 ${stall}%): killed $name, oom_score $worst"
+}
+
+while :; do
+  read -r -t 2 -u "$never"
+  { read -r && read -r _ stall _; } 2>/dev/null <"$slice/memory.pressure" || continue
+  stall=${stall#avg10=} stall=${stall%.*}
+  if ((stall < limit)); then since=; continue; fi
+  : "${since:=$SECONDS}"
+  ((SECONDS - since >= seconds)) && { kill_worst; since=; }
+done

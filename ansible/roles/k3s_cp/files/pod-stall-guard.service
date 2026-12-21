@@ -1,0 +1,13 @@
+# Managed by Ansible - roles/k3s_cp
+[Unit]
+Description=Kill one container when the pods stall on memory
+
+[Service]
+# 20% for 20s: the outages of 2026-12-20/21 sat at 45-55%, normal use stays below 6%.
+ExecStart=/usr/local/sbin/pod-stall-guard 20 20
+Restart=always
+RestartSec=5
+OOMScoreAdjust=-900
+
+[Install]
+WantedBy=multi-user.target
