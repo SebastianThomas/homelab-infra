@@ -1,0 +1,18 @@
+# Grafana and its tailnet front door (tailnet-ingress.yaml). severity: critical goes to Better Stack.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: grafana
+spec:
+  groups:
+    - name: grafana.rules
+      rules:
+        - alert: GrafanaUnavailable
+          expr: >-
+            max by (deployment) (kube_deployment_status_replicas_available{namespace="monitoring",
+            deployment=~"victoria-metrics-k8s-stack-grafana|grafana-tailnet"}) < 1
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $labels.deployment }} has had no ready pod for 15 minutes."
+            description: Grafana is unreachable from the tailnet. Check kubectl -n monitoring get pods and the pod logs.

@@ -131,6 +131,13 @@ jobs:
             echo "::warning::ACME_DNS_JSON not set - the DNS-01 wildcard cert (gateway-tls) will not issue. See docs/gateway-api.md#tls"
           fi
 
+      - name: Sync the Better Stack alert URLs
+        # Alertmanager posts to a Better Stack heartbeat and Prometheus integration (made by the
+        # betterstack workflow). Their URLs are credentials, read from the API into a Secret.
+        env:
+          BETTERSTACK_API_TOKEN: ${{ secrets.BETTERSTACK_API_TOKEN }}
+        run: betterstack/alertmanager-secret.sh
+
       - name: Apply infrastructure + apps
         run: kubernetes/bootstrap.sh
 

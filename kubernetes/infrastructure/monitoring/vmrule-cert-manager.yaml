@@ -1,0 +1,34 @@
+# cert-manager's metrics arrive via pod-annotation-discovery; the Certificate's own namespace is
+# in exported_namespace. severity: critical goes to Better Stack (vmalertmanagerconfig-betterstack.yaml).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: cert-manager
+spec:
+  groups:
+    - name: cert-manager.rules
+      rules:
+        - alert: CertificateNotReady
+          expr: max by (exported_namespace, name) (certmanager_certificate_ready_status{condition!="True"}) == 1
+          for: 1h
+          labels: { severity: critical }
+          annotations:
+            summary: Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} has not been ready for an hour.
+            description: >-
+              cert-manager cannot issue or renew it. Check
+              kubectl -n {{ $labels.exported_namespace }} describe certificate {{ $labels.name }}.
+        - alert: CertificateExpiringSoon
+          # Renewal starts 30 days before expiry, so under 21 days left means it has failed for 9 days.
+          expr: min by (exported_namespace, name) (certmanager_certificate_expiration_timestamp_seconds - time()) < 21 * 86400
+          for: 1h
+          labels: { severity: critical }
+          annotations:
+            summary: Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in {{ $value | humanizeDuration }}.
+            description: It should have renewed 30 days before expiry. Check the Certificate and the cert-manager logs.
+        - alert: CertManagerMetricsMissing
+          expr: absent(certmanager_certificate_expiration_timestamp_seconds)
+          for: 1h
+          labels: { severity: critical }
+          annotations:
+            summary: No cert-manager metrics, so expiring certificates go unnoticed.
+            description: Check the cert-manager pod (kubectl -n cert-manager get pods) and its prometheus.io annotations.

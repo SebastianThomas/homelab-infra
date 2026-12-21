@@ -116,7 +116,7 @@ Create an Environment named **`production`** (Settings → Environments) with:
 | `GRAFANA_ADMIN_PASSWORD` | Grafana admin password (optional — `bootstrap.sh` generates a random one otherwise) |
 | `GRAFANA_ADMIN_USER` | Grafana admin username (optional, defaults to `admin`) |
 | `TS_AUTHKEY_GRAFANA` | Headscale pre-auth key for the Grafana tailnet node, issued for the **`services`** user — `--reusable --expiration 8760h` (**not** `--ephemeral`). Without it Grafana has no way in at all. |
-| `BETTERSTACK_API_TOKEN` | Better Stack team-based **Incidents** API token, used by the `betterstack` workflow. See [Uptime alert](#uptime-alert). |
+| `BETTERSTACK_API_TOKEN` | Better Stack team-based **Incidents** API token. `betterstack` applies `betterstack/monitors.json` with it; `deploy` reads the Alertmanager URLs with it. See [Uptime alert](#uptime-alert). |
 | `ACME_DNS_JSON` | acme-dns accounts for the DNS-01 wildcard cert — one combined JSON `{ "<zone>": {username,password,fulldomain,subdomain,allowfrom}, … }`. `deploy` writes it to Secret `cert-manager/acme-dns`. See [DNS](#2-dns). |
 
 > GitHub masks secret values in workflow logs, so `SSH_HOST` / `KUBE_API` etc.
@@ -309,7 +309,7 @@ Full walkthrough: [`kubernetes/apps/README.md`](kubernetes/apps/README.md).
 | `kubernetes/infrastructure/` | cluster-wide services (Gateway/Traefik, TLS, DB operator, Headscale, monitoring, app-deployer) |
 | `kubernetes/apps/_template/` | copy-paste source for an app repo's `deploy/` |
 | the app's own repo | **everything** for that app |
-| `betterstack/` | external uptime monitors (Better Stack), applied by the `betterstack` workflow |
+| `betterstack/` | Better Stack monitors, status page entries, heartbeat and Prometheus integration, applied by the `betterstack` workflow |
 
 Ansible never deploys anything under `kubernetes/`.
 
@@ -583,11 +583,36 @@ look) is set up in the web UI. What it shows is code: each monitor with a
 `status_page.public_name` gets an entry there, in the section and style set in
 `status_page.resource_defaults`. Entries added in the web UI stay.
 
+### Alerts from inside the cluster
+
+Grafana is tailnet-only, so Better Stack cannot check it, and cert-manager has no URL
+to check. The in-cluster alerting watches them instead, and Alertmanager forwards to
+Better Stack
+([`vmalertmanagerconfig-betterstack.yaml`](kubernetes/infrastructure/monitoring/vmalertmanagerconfig-betterstack.yaml)):
+
+| From Alertmanager | To Better Stack | Alerts you when |
+|---|---|---|
+| every `severity: critical` alert | Prometheus integration `homelab alertmanager` | the alert fires (one incident each, closed when it resolves) |
+| `Watchdog` (always firing), every minute | heartbeat `homelab alerting` | it stops for 6 min, i.e. the alerting itself is down; quiet 04:00–05:30 UTC, the kured reboot window |
+
+Critical rules include the chart's defaults (disk or volume nearly full, kubelet down,
+…) plus [cert-manager](kubernetes/infrastructure/monitoring/vmrule-cert-manager.yaml)
+(a certificate not ready for 1 h, under 21 days left, no metrics) and
+[Grafana](kubernetes/infrastructure/monitoring/vmrule-grafana.yaml) (Grafana or its
+tailnet pod without a ready pod for 15 min). Warnings stay in Grafana. Traefik needs no
+rule: every monitor above goes through it.
+
+The integration's and heartbeat's URLs are credentials. `apply.sh` never prints them;
+`deploy` reads them from the Better Stack API
+([`betterstack/alertmanager-secret.sh`](betterstack/alertmanager-secret.sh)) into the
+Secret `monitoring/alertmanager-betterstack`. Until that Secret exists, the two routes
+are skipped and nothing else changes.
+
 The `betterstack` workflow applies the file on every push to `main` that touches
 `betterstack/`, or by hand (tick **dry_run** to only see the plan).
 [`betterstack/apply.sh`](betterstack/apply.sh) creates or updates monitors matched by
-`pronounceable_name`, then their status page entries matched by monitor. It never
-deletes: renaming or removing one in the file leaves the old one in Better Stack (listed
+`pronounceable_name`, then their status page entries matched by monitor, then the
+heartbeats and Prometheus integrations matched by `name`. It never deletes: renaming or removing one in the file leaves the old one in Better Stack (listed
 as `unmanaged`), so delete it in the web UI. Field names and allowed values:
 [create a monitor](https://betterstack.com/docs/uptime/api/create-a-new-monitor/),
 [create a status page resource](https://betterstack.com/docs/uptime/api/create-a-new-status-page-resource/).
@@ -599,9 +624,11 @@ One-time setup (web UI, not code):
    post there.
 3. Settings → API tokens → **Team-based tokens**: copy (or create) an **Incidents**
    token and store it as `BETTERSTACK_API_TOKEN` in the `production` Environment.
-4. Push: `betterstack` logs `create`, `update` or `ok` for each monitor and status page
-   entry. Then run it by hand with **dry_run**: every line should say `ok`.
-5. Optional: install the Better Stack app and try push on one monitor. It may need a
+4. Push: `betterstack` logs `create`, `update` or `ok` for each item. Then run it by
+   hand with **dry_run**: every line should say `ok`.
+5. Run `deploy` once `betterstack` has created the heartbeat and integration (it warns
+   `has no item` otherwise). Within a minute the heartbeat turns **Up**.
+6. Optional: install the Better Stack app and try push on one monitor. It may need a
    paid Responder license; Slack covers the free plan either way.
 
 ## Host hardening

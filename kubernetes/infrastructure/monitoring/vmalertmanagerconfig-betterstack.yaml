@@ -1,0 +1,37 @@
+# Alertmanager -> Better Stack. The URLs are credentials, so they sit in the Secret
+# alertmanager-betterstack, written by deploy (betterstack/alertmanager-secret.sh).
+# Until it exists the operator skips these configs and retries every minute.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlertmanagerConfig
+metadata:
+  name: betterstack-heartbeat
+spec:
+  # Watchdog always fires; re-sending it every minute keeps the "homelab alerting" heartbeat up.
+  route:
+    receiver: heartbeat
+    matchers: ['alertname = "Watchdog"']
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 1m
+  receivers:
+    - name: heartbeat
+      webhook_configs:
+        - url_secret: { name: alertmanager-betterstack, key: heartbeat-url }
+          send_resolved: false
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlertmanagerConfig
+metadata:
+  name: betterstack-incidents
+spec:
+  # One Better Stack incident per critical alert, closed when the alert resolves.
+  route:
+    receiver: incidents
+    matchers: ['severity = "critical"']
+    group_by: ["..."]
+    repeat_interval: 12h
+  receivers:
+    - name: incidents
+      webhook_configs:
+        - url_secret: { name: alertmanager-betterstack, key: incidents-url }
+          send_resolved: true

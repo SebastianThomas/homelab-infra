@@ -107,10 +107,11 @@ spec:
             appArmorProfile: { type: Unconfined }
 
     alertmanager:
-      # Runs with the chart's default "blackhole" receiver - alerts are visible
-      # in Grafana / the alertmanager UI but nothing is paged out. Add a
-      # receiver under `alertmanager.config` when you want notifications.
+      # The chart's base config drops everything ("blackhole"); vmalertmanagerconfig-betterstack.yaml
+      # adds the routes to Better Stack.
       spec:
+        # Those routes must see alerts from every namespace, and Watchdog has none.
+        disableNamespaceMatcher: true
         resources:
           requests: { cpu: 10m, memory: 32Mi }
           limits: { memory: 80Mi }

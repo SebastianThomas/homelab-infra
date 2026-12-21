@@ -46,5 +46,21 @@
       "url": "https://kochbuch.sthomas.ch",
       "status_page": { "public_name": "kochbuch.sthomas.ch" }
     }
-  ]
+  ],
+  "heartbeats": [
+    {
+      "name": "homelab alerting",
+      "period": 60,
+      "grace": 300,
+      "maintenance_from": "04:00:00",
+      "maintenance_to": "05:30:00"
+    }
+  ],
+  "prometheus_integrations": [
+    { "name": "homelab alertmanager" }
+  ],
+  "alertmanager": {
+    "heartbeat": "homelab alerting",
+    "incidents": "homelab alertmanager"
+  }
 }
