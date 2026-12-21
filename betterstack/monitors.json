@@ -4,6 +4,13 @@
     "confirmation_period": 300,
     "recovery_period": 180
   },
+  "status_page": {
+    "id": "300260",
+    "resource_defaults": {
+      "status_page_section_id": "398192",
+      "widget_type": "history"
+    }
+  },
   "monitors": [
     {
       "pronounceable_name": "homelab.sthomas.ch",
@@ -19,7 +26,25 @@
     {
       "pronounceable_name": "sthomas.ch",
       "monitor_type": "status",
-      "url": "https://sthomas.ch"
+      "url": "https://sthomas.ch",
+      "status_page": { "public_name": "sthomas.ch" }
+    },
+    {
+      "pronounceable_name": "std-dive-logger-dev.sthomas.ch",
+      "monitor_type": "status",
+      "url": "https://std-dive-logger-dev.sthomas.ch",
+      "status_page": { "public_name": "std-dive-logger-dev.sthomas.ch" }
+    },
+    {
+      "pronounceable_name": "ws.std-dive-logger-dev.sthomas.ch",
+      "monitor_type": "status",
+      "url": "https://ws.std-dive-logger-dev.sthomas.ch/v1/explore/count/users"
+    },
+    {
+      "pronounceable_name": "kochbuch.sthomas.ch",
+      "monitor_type": "status",
+      "url": "https://kochbuch.sthomas.ch",
+      "status_page": { "public_name": "kochbuch.sthomas.ch" }
     }
   ]
 }

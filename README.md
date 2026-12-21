@@ -567,6 +567,9 @@ outside. The monitors are code in [`betterstack/monitors.json`](betterstack/moni
 | `homelab.sthomas.ch` | ping | the host itself, independent of K3s |
 | `headscale.homelab.sthomas.ch/health` | HTTPS response contains `{"status":"pass"}` | Traefik, TLS, a pod |
 | `sthomas.ch` | HTTPS `https://sthomas.ch` returns 2xx | the same, for an app |
+| `std-dive-logger-dev.sthomas.ch` | HTTPS returns 2xx | the std-dive-logger web frontend |
+| `ws.std-dive-logger-dev.sthomas.ch` | HTTPS `/v1/explore/count/users` returns 2xx | its backend and database (public route; the actuator is on an internal port) |
+| `kochbuch.sthomas.ch` | HTTPS returns 2xx | the Kochbuch app |
 
 Every 3 min from at least 4 locations; an incident needs failures from at least 3 of
 them and then 5 min of continued failure (`confirmation_period: 300`), so most kured
@@ -575,17 +578,19 @@ alerts within minutes. Incidents go to the
 connected Slack channel (push via the Slack app) and by email. The free plan has no TCP
 port checks, SSL-expiry alerts or escalation policies, hence ping instead of SSH.
 
-The status page [status.sthomas.ch](https://status.sthomas.ch) is set up in the web UI,
-not here. It shows the `sthomas.ch` monitor, which the script updates in place, so the
-page keeps working.
+The status page [status.sthomas.ch](https://status.sthomas.ch) itself (name, domain,
+look) is set up in the web UI. What it shows is code: each monitor with a
+`status_page.public_name` gets an entry there, in the section and style set in
+`status_page.resource_defaults`. Entries added in the web UI stay.
 
 The `betterstack` workflow applies the file on every push to `main` that touches
 `betterstack/`, or by hand (tick **dry_run** to only see the plan).
 [`betterstack/apply.sh`](betterstack/apply.sh) creates or updates monitors matched by
-`pronounceable_name`. It never deletes: renaming or removing a monitor in the file
-leaves the old one in Better Stack (listed as `unmanaged`), so delete it in the web UI.
-Field names and allowed values:
-[create a monitor](https://betterstack.com/docs/uptime/api/create-a-new-monitor/).
+`pronounceable_name`, then their status page entries matched by monitor. It never
+deletes: renaming or removing one in the file leaves the old one in Better Stack (listed
+as `unmanaged`), so delete it in the web UI. Field names and allowed values:
+[create a monitor](https://betterstack.com/docs/uptime/api/create-a-new-monitor/),
+[create a status page resource](https://betterstack.com/docs/uptime/api/create-a-new-status-page-resource/).
 
 One-time setup (web UI, not code):
 
@@ -594,8 +599,8 @@ One-time setup (web UI, not code):
    post there.
 3. Settings → API tokens → **Team-based tokens**: copy (or create) an **Incidents**
    token and store it as `BETTERSTACK_API_TOKEN` in the `production` Environment.
-4. Push: `betterstack` logs `ok` for the two monitors made in the web UI and `create`
-   for `homelab.sthomas.ch`. Then run it by hand with **dry_run**: all three say `ok`.
+4. Push: `betterstack` logs `create`, `update` or `ok` for each monitor and status page
+   entry. Then run it by hand with **dry_run**: every line should say `ok`.
 5. Optional: install the Better Stack app and try push on one monitor. It may need a
    paid Responder license; Slack covers the free plan either way.
 
