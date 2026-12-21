@@ -556,9 +556,11 @@ times below come from the Pi's logs of earlier boots.
   handshakes older than the last one it saw.
 - **Links:** `wg0` dials the VPS by IP, so it does not need DNS. Tailscale does, and
   retries until it works. Neither waits for the other.
-- **DR standby:** it has no replication slot, so if the primary writes more than 512 MB
-  of WAL while the Pi is off, it cannot catch up (`requested WAL segment … has already
-  been removed` in its log, while CNPG still says healthy). Re-clone it as described in
+- **DR standby:** it has no replication slot, so it only catches up while the primary still
+  keeps the WAL it missed (`wal_keep_size`). At 512 MB (live on 2026-12-21) that is under
+  3 hours, however little is written, because `archive_timeout` closes a 16 MB segment
+  every 5 min. After that its log repeats `requested WAL segment … has already been
+  removed` while CNPG still says healthy: re-clone it as described in
   `db/dev/cluster-dr.yaml` of the app's repo.
 - **Alerts:** no email expected. The rules that fire (`KubeNodeNotReady`, `TargetDown`,
   …, after 10–15 min) are warnings, so they only show in Grafana.
