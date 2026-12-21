@@ -444,7 +444,7 @@ reject the new one, so clear that first (while the old node is still up):
    waits `Pending` until the node is back; the std-dive-logger DR standby has to
    go (its PVC goes with it): `kubectl -n std-dive-logger-dev delete
    cluster.postgresql.cnpg.io std-dive-logger-db-dr`. The nightly dumps are on this SD card
-   too: copy the ones you want to keep first (`db/README.md` in the app's repo).
+   too: copy the ones you want to keep first (`db/README.md` in each app's repo).
 2. On kube-cp-01:
 
    ```bash
@@ -585,6 +585,17 @@ sudo wg show wg0 latest-handshakes                      # under ~3 min old (comp
 timedatectl show -p NTPSynchronized                     # yes
 sudo cat /run/initramfs/fsck.log                        # what the check found and repaired
 systemctl --failed
+```
+
+## If the pods run out of memory
+
+All pods on `kube-cp-01` share one memory cap (`k3s_cp_*_reserved_memory`). When they
+sit at that cap and stall for 20 seconds, `pod-stall-guard` kills the container that is
+furthest above its memory **request**, and Kubernetes restarts it. So set requests close
+to what an app really uses. To see what it killed:
+
+```sh
+sudo journalctl -u pod-stall-guard
 ```
 
 ## Automatic updates and reboots
@@ -732,11 +743,11 @@ sudo systemctl start k3s
 ```
 
 A filesystem/LVM/ZFS snapshot of `/var/lib/rancher/k3s` works without the stop.
-CloudNativePG has **no** backups configured (by choice). One app dumps its databases
-itself: std-dive-logger (dev) runs a nightly `pg_dump` onto the Pi's SD card, 7 daily and
-8 weekly dumps, with the restore steps in `db/README.md` of its repo. The critical alert
-`DatabaseDumpMissing` fires when a `*-db-dump` CronJob has not succeeded for 50 h. For the
-other databases, dump by hand: `kubectl -n <ns> exec <cluster>-1 -- pg_dump -Fc <db>`.
+CloudNativePG has **no** backups configured (by choice). Two apps dump their databases
+themselves: std-dive-logger (dev) and hansenberg-alumni-map (prod) run a nightly `pg_dump`
+onto the Pi's SD card, 7 daily and 8 weekly dumps, with the restore steps in `db/README.md`
+of their repos. The critical alert `DatabaseDumpMissing` fires when a `*-db-dump` CronJob
+has not succeeded for 50 h. For the other databases, dump by hand: `kubectl -n <ns> exec <cluster>-1 -- pg_dump -Fc <db>`.
 
 To rebuild from scratch: fresh Debian → `provision` (same `k3s_version`) →
 restore the tarball over `/var/lib/rancher/k3s` → `deploy` → re-add the Pi.
