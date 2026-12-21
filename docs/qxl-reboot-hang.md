@@ -35,7 +35,8 @@ lucky.
 
 `unattended-upgrades` plus kured reboot the node on their own (window 04:00-05:00
 UTC). A hung reboot then leaves the node dead until someone notices; the
-in-cluster monitoring cannot alert about it.
+in-cluster monitoring cannot alert about it. Better Stack checks from outside and
+alerts in Slack instead (README, [Uptime alert](../README.md#uptime-alert)).
 
 ## Before a planned reboot
 
@@ -78,4 +79,3 @@ sudo rm /etc/modprobe.d/blacklist-qxl.conf && sudo update-initramfs -u -k all
 1. **Ask Strato to switch the VM's graphics to standard VGA.** Proxmox users do
    this for the same bug; it cannot be done from inside the guest.
 2. **Wait for the kernel fix** (patch above, no release known).
-3. **Alert from outside:** an external ping/HTTP check on `homelab.sthomas.ch`.

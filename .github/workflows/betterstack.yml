@@ -1,0 +1,44 @@
+name: betterstack
+run-name: >-
+  Better Stack monitors${{ inputs.dry_run && ' (dry run)' || '' }}
+
+# Applies betterstack/monitors.json to Better Stack: creates or updates by name, never deletes.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "betterstack/**"
+      - ".github/workflows/betterstack.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only show what would change
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: betterstack
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/lint
+
+  apply:
+    needs: lint
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Apply the monitors
+        env:
+          BETTERSTACK_API_TOKEN: ${{ secrets.BETTERSTACK_API_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: betterstack/apply.sh ${DRY_RUN:+"$DRY_RUN"} betterstack/monitors.json

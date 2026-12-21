@@ -116,6 +116,7 @@ Create an Environment named **`production`** (Settings → Environments) with:
 | `GRAFANA_ADMIN_PASSWORD` | Grafana admin password (optional — `bootstrap.sh` generates a random one otherwise) |
 | `GRAFANA_ADMIN_USER` | Grafana admin username (optional, defaults to `admin`) |
 | `TS_AUTHKEY_GRAFANA` | Headscale pre-auth key for the Grafana tailnet node, issued for the **`services`** user — `--reusable --expiration 8760h` (**not** `--ephemeral`). Without it Grafana has no way in at all. |
+| `BETTERSTACK_API_TOKEN` | Better Stack team-based **Incidents** API token, used by the `betterstack` workflow. See [Uptime alert](#uptime-alert). |
 | `ACME_DNS_JSON` | acme-dns accounts for the DNS-01 wildcard cert — one combined JSON `{ "<zone>": {username,password,fulldomain,subdomain,allowfrom}, … }`. `deploy` writes it to Secret `cert-manager/acme-dns`. See [DNS](#2-dns). |
 
 > GitHub masks secret values in workflow logs, so `SSH_HOST` / `KUBE_API` etc.
@@ -308,6 +309,7 @@ Full walkthrough: [`kubernetes/apps/README.md`](kubernetes/apps/README.md).
 | `kubernetes/infrastructure/` | cluster-wide services (Gateway/Traefik, TLS, DB operator, Headscale, monitoring, app-deployer) |
 | `kubernetes/apps/_template/` | copy-paste source for an app repo's `deploy/` |
 | the app's own repo | **everything** for that app |
+| `betterstack/` | external uptime monitors (Better Stack), applied by the `betterstack` workflow |
 
 Ansible never deploys anything under `kubernetes/`.
 
@@ -553,6 +555,49 @@ Every node (`hosts: all`) patches itself; nothing is done by hand.
 - **Caveat:** a release upgrade (`do-release-upgrade`) replaced the managed
   `50unattended-upgrades` with the stock file on 2026-11-30. The next `provision`
   restores it.
+
+## Uptime alert
+
+The in-cluster monitoring runs on `kube-cp-01` and dies with it, so
+[Better Stack](https://betterstack.com/uptime) (free plan) checks the node from
+outside. The monitors are code in [`betterstack/monitors.json`](betterstack/monitors.json):
+
+| Monitor | Check | Covers |
+|---|---|---|
+| `homelab.sthomas.ch` | ping | the host itself, independent of K3s |
+| `headscale.homelab.sthomas.ch/health` | HTTPS response contains `{"status":"pass"}` | Traefik, TLS, a pod |
+| `sthomas.ch` | HTTPS `https://sthomas.ch` returns 2xx | the same, for an app |
+
+Every 3 min from at least 4 locations; an incident needs failures from at least 3 of
+them and then 5 min of continued failure (`confirmation_period: 300`), so most kured
+reboots (2–5 min outage) do not alert. Keep it at 300 or below, so a real outage still
+alerts within minutes. Incidents go to the
+connected Slack channel (push via the Slack app) and by email. The free plan has no TCP
+port checks, SSL-expiry alerts or escalation policies, hence ping instead of SSH.
+
+The status page [status.sthomas.ch](https://status.sthomas.ch) is set up in the web UI,
+not here. It shows the `sthomas.ch` monitor, which the script updates in place, so the
+page keeps working.
+
+The `betterstack` workflow applies the file on every push to `main` that touches
+`betterstack/`, or by hand (tick **dry_run** to only see the plan).
+[`betterstack/apply.sh`](betterstack/apply.sh) creates or updates monitors matched by
+`pronounceable_name`. It never deletes: renaming or removing a monitor in the file
+leaves the old one in Better Stack (listed as `unmanaged`), so delete it in the web UI.
+Field names and allowed values:
+[create a monitor](https://betterstack.com/docs/uptime/api/create-a-new-monitor/).
+
+One-time setup (web UI, not code):
+
+1. Sign up at betterstack.com (free, no card).
+2. Integrations → Slack → **Add**, pick a channel, **Allow**. All new incidents then
+   post there.
+3. Settings → API tokens → **Team-based tokens**: copy (or create) an **Incidents**
+   token and store it as `BETTERSTACK_API_TOKEN` in the `production` Environment.
+4. Push: `betterstack` logs `ok` for the two monitors made in the web UI and `create`
+   for `homelab.sthomas.ch`. Then run it by hand with **dry_run**: all three say `ok`.
+5. Optional: install the Better Stack app and try push on one monitor. It may need a
+   paid Responder license; Slack covers the free plan either way.
 
 ## Host hardening
 

@@ -1,0 +1,25 @@
+{
+  "defaults": {
+    "check_frequency": 180,
+    "confirmation_period": 300,
+    "recovery_period": 180
+  },
+  "monitors": [
+    {
+      "pronounceable_name": "homelab.sthomas.ch",
+      "monitor_type": "ping",
+      "url": "homelab.sthomas.ch"
+    },
+    {
+      "pronounceable_name": "headscale.homelab.sthomas.ch/health",
+      "monitor_type": "keyword",
+      "url": "https://headscale.homelab.sthomas.ch/health",
+      "required_keyword": "{\"status\":\"pass\"}"
+    },
+    {
+      "pronounceable_name": "sthomas.ch",
+      "monitor_type": "status",
+      "url": "https://sthomas.ch"
+    }
+  ]
+}
