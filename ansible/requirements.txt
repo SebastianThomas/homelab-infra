@@ -3,6 +3,6 @@
 # package, so requirements.yml is not installed separately.
 #
 # Renovate keeps these current (datasource=pypi).
-ansible~=14.3
+ansible~=15.1
 ansible-lint~=26.8
 yamllint~=1.37
