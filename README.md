@@ -596,7 +596,10 @@ Prometheus webhooks would give one incident per alert, but need a paid plan.
 | `Watchdog` (always firing), every minute | stays up | the pings stop for 6 min, i.e. the alerting itself is down |
 | any `severity: critical` alert, to `<url>/fail` | goes down, with the alerts as details; Watchdog pauses until none fires, then closes it | the alert fires |
 
-The heartbeat is quiet 04:00–05:30 UTC, the kured reboot window.
+The heartbeat is quiet 04:00–05:30 UTC, the kured reboot window. Each alert in the
+incident's details links to its query in Grafana (`generatorURL`, opens on the tailnet).
+Alertmanager's own `…FailedToSendAlerts` alerts are left out: if sending to Better Stack
+fails, `/fail` cannot get through either, and the missed pings already report it.
 
 Critical rules include the chart's defaults (disk or volume nearly full, kubelet down,
 …) plus [cert-manager](kubernetes/infrastructure/monitoring/vmrule-cert-manager.yaml)

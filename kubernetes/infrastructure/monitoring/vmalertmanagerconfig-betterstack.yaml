@@ -25,9 +25,10 @@ metadata:
   name: betterstack-incidents
 spec:
   # A critical alert reports a heartbeat failure at once, with the alerts as the incident's details.
+  # Not Alertmanager's own "failed to send": /fail would not get through either, and missed pings report it.
   route:
     receiver: fail
-    matchers: ['severity = "critical"']
+    matchers: ['severity = "critical"', 'alertname !~ "Alertmanager(Cluster)?FailedToSendAlerts"']
     repeat_interval: 12h
   receivers:
     - name: fail
@@ -36,5 +37,5 @@ spec:
           send_resolved: false
   # Watchdog's pings would close that incident, so they pause until no critical alert fires.
   inhibit_rules:
-    - source_matchers: ['severity = "critical"']
+    - source_matchers: ['severity = "critical"', 'alertname !~ "Alertmanager(Cluster)?FailedToSendAlerts"']
       target_matchers: ['alertname = "Watchdog"']

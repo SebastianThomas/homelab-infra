@@ -93,6 +93,9 @@ spec:
 
     vmalert:
       spec:
+        # Base of each alert's link to its query (generatorURL); without a Grafana ingress the chart sets "http://".
+        extraArgs:
+          external.url: https://grafana.ts.homelab.sthomas.ch
         securityContext:
           appArmorProfile: { type: Unconfined }
         resources:
