@@ -443,7 +443,8 @@ reject the new one, so clear that first (while the old node is still up):
 1. Remove what is pinned to it. A namespace with the `location=home` selector
    waits `Pending` until the node is back; the std-dive-logger DR standby has to
    go (its PVC goes with it): `kubectl -n std-dive-logger-dev delete
-   cluster.postgresql.cnpg.io std-dive-logger-db-dr`.
+   cluster.postgresql.cnpg.io std-dive-logger-db-dr`. The nightly dumps are on this SD card
+   too: copy the ones you want to keep first (`db/README.md` in the app's repo).
 2. On kube-cp-01:
 
    ```bash
@@ -557,13 +558,15 @@ times below come from the Pi's logs of earlier boots.
 - **Links:** `wg0` dials the VPS by IP, so it does not need DNS. Tailscale does, and
   retries until it works. Neither waits for the other.
 - **DR standby:** it has no replication slot, so it only catches up while the primary still
-  keeps the WAL it missed (`wal_keep_size`). At 512 MB (live on 2026-12-21) that is under
-  3 hours, however little is written, because `archive_timeout` closes a 16 MB segment
-  every 5 min. After that its log repeats `requested WAL segment … has already been
+  keeps the WAL it missed (`wal_keep_size`). `archive_timeout` closes a 16 MB segment every
+  5 min, however little is written, so 512 MB (live on 2026-12-21) lasts under 3 hours and
+  the 10 GB in the app's repo, live once its `db` workflow has run, about 2 days. After that
+  its log repeats `requested WAL segment … has already been
   removed` while CNPG still says healthy: re-clone it as described in
   `db/dev/cluster-dr.yaml` of the app's repo.
 - **Alerts:** no email expected. The rules that fire (`KubeNodeNotReady`, `TargetDown`,
-  …, after 10–15 min) are warnings, so they only show in Grafana.
+  …, after 10–15 min) are warnings, so they only show in Grafana. If the Pi stays off for
+  two nights, `DatabaseDumpMissing` (critical) does reach you.
 
 Check afterwards, from the laptop:
 
@@ -729,8 +732,11 @@ sudo systemctl start k3s
 ```
 
 A filesystem/LVM/ZFS snapshot of `/var/lib/rancher/k3s` works without the stop.
-CloudNativePG has **no** backups configured (by choice); for a logical dump when
-you need one: `kubectl -n <ns> exec <cluster>-1 -- pg_dump -Fc <db>`.
+CloudNativePG has **no** backups configured (by choice). One app dumps its databases
+itself: std-dive-logger (dev) runs a nightly `pg_dump` onto the Pi's SD card, 7 daily and
+8 weekly dumps, with the restore steps in `db/README.md` of its repo. The critical alert
+`DatabaseDumpMissing` fires when a `*-db-dump` CronJob has not succeeded for 50 h. For the
+other databases, dump by hand: `kubectl -n <ns> exec <cluster>-1 -- pg_dump -Fc <db>`.
 
 To rebuild from scratch: fresh Debian → `provision` (same `k3s_version`) →
 restore the tarball over `/var/lib/rancher/k3s` → `deploy` → re-add the Pi.

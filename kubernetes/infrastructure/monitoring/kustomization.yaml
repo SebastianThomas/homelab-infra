@@ -21,6 +21,7 @@ resources:
   - vmscrape-kured.yaml
   - vmrule-cert-manager.yaml
   - vmrule-grafana.yaml
+  - vmrule-db-dump.yaml
   - vmalertmanagerconfig-betterstack.yaml
 
 # Dashboards the chart does not ship. The Grafana sidecar loads any ConfigMap in

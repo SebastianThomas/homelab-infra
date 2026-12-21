@@ -1,0 +1,20 @@
+# Nightly database dumps: CronJobs named <cluster>-dump, shipped by the app repos. severity: critical goes to Better Stack.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: db-dump
+spec:
+  groups:
+    - name: db-dump.rules
+      rules:
+        - alert: DatabaseDumpMissing
+          # Counts from the CronJob's creation until the first success. 50h = two nights in a row without a dump.
+          expr: >-
+            time() - max by (namespace, cronjob) (
+            kube_cronjob_status_last_successful_time{cronjob=~".+-db-dump"}
+            or kube_cronjob_created{cronjob=~".+-db-dump"}) > 50 * 3600
+          for: 15m
+          labels: { severity: critical }
+          annotations:
+            summary: "{{ $labels.cronjob }} has had no successful run for {{ $value | humanizeDuration }}."
+            description: Check kubectl -n {{ $labels.namespace }} get jobs,pods and the log of the newest {{ $labels.cronjob }} pod.
