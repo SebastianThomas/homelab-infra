@@ -14,6 +14,14 @@ k3s_cp_kubeconfig_server: "https://{{ ansible_host }}:{{ k3s_api_port }}"
 # on the node without sudo. k3s.yaml stays root-only (write-kubeconfig-mode 0600).
 k3s_cp_user_kubeconfig: true
 
+# Memory kept from pods: all pods together are capped at capacity minus both (kubepods cgroup).
+k3s_cp_kube_reserved_memory: "1536Mi"   # k3s server + containerd (~1.5 GiB anon on 2026-12-21)
+k3s_cp_system_reserved_memory: "1Gi"    # systemd, networkd, tailscaled, sshd, page cache for host binaries
+# Below these the kubelet evicts pods: those over their memory request first, lowest priority first.
+k3s_cp_eviction_hard_memory: "500Mi"
+k3s_cp_eviction_soft_memory: "1Gi"      # after k3s_cp_eviction_soft_grace, with up to 60s graceful stop
+k3s_cp_eviction_soft_grace: "1m30s"
+
 # NOTE: SQLite datastore and a schedulable control plane are both K3s defaults,
 # so there is nothing to configure for them. We keep the bundled Traefik,
 # ServiceLB, local-path-provisioner, CoreDNS and metrics-server.

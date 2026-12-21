@@ -1,0 +1,41 @@
+# kured serves kured_reboot_required{node} on its `metrics` port (8080). The chart's own
+# `metrics.create` makes a Prometheus ServiceMonitor, which this stack does not install.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: kured
+spec:
+  namespaceSelector:
+    matchNames: [kured]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kured
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: kured
+spec:
+  groups:
+    - name: kured.rules
+      rules:
+        - alert: KuredRebootPending
+          # kured reboots once a day in its 04:00-05:00 UTC window, so two days pending means it is stuck.
+          expr: max by (node) (kured_reboot_required) == 1
+          for: 48h
+          labels: { severity: warning }
+          annotations:
+            summary: A node has needed a reboot for over 2 days.
+            description: >-
+              {{ $labels.node }} still has /var/run/reboot-required. Check the kured lock
+              (kubectl -n kured get ds kured -o yaml) and its pod logs.
+        - alert: KuredMetricsMissing
+          expr: absent(kured_reboot_required)
+          for: 1h
+          labels: { severity: warning }
+          annotations:
+            summary: No kured metrics, so pending reboots go unnoticed.
+            description: VictoriaMetrics has no kured_reboot_required series; check the kured pods and the kured VMPodScrape.

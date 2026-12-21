@@ -1,0 +1,13 @@
+# K3s ships local-path-provisioner, metrics-server and the svclb pods without memory limits, and
+# rewrites their manifests on every start. This fills in a generous default for any kube-system
+# container that sets none; pods pick it up when they are next recreated.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-memory
+  namespace: kube-system
+spec:
+  limits:
+    - type: Container
+      default: { memory: 512Mi }
+      defaultRequest: { memory: 32Mi }

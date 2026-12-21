@@ -18,6 +18,7 @@ resources:
   - vmscrape-annotation-discovery.yaml
   - vmscrape-cloudnative-pg.yaml
   - vmrule-cloudnative-pg.yaml
+  - vmscrape-kured.yaml
 
 # Dashboards the chart does not ship. The Grafana sidecar loads any ConfigMap in
 # this namespace labelled grafana_dashboard=1; the name must stay stable, hence

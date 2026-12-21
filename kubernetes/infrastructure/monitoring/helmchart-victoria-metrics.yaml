@@ -54,6 +54,10 @@ spec:
       resources:
         requests: { cpu: 25m, memory: 64Mi }
         limits: { memory: 192Mi }
+      env:
+        # Cap for every config-reloader / config-init container the operator adds (they use ~15Mi).
+        - name: VM_CONFIG_RELOADER_LIMIT_MEMORY
+          value: 64Mi
 
     # ── Metrics ──────────────────────────────────────────────────────────────
     vmsingle:
@@ -182,6 +186,10 @@ spec:
         resources:
           requests: { cpu: 10m, memory: 48Mi }
           limits: { memory: 128Mi }
+      initChownData:
+        resources:
+          requests: { cpu: 10m, memory: 16Mi }
+          limits: { memory: 64Mi }
 
     kube-state-metrics:
       resources:

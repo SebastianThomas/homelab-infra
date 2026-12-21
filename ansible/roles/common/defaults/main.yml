@@ -35,3 +35,6 @@ common_ssh_remove_root_keys: true
 # Stop and disable the Docker daemon (K3s has its own containerd). /var/lib/docker is left alone.
 # Opt in per host in the inventory.
 common_disable_docker: false
+
+# Netplan ID of a DHCP uplink whose address must survive a failed lease renewal (`critical: true`). Set per host.
+common_keep_dhcp_netplan_id: ""

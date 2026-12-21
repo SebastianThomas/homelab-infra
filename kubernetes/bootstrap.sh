@@ -20,11 +20,18 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 step() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 
+step "Resource policy (kube-system default memory limits, batch priority class)"
+kubectl apply -k "${here}/infrastructure/resource-policy"
+
 step "Traefik configuration (K3s bundled Traefik)"
 kubectl apply -k "${here}/infrastructure/traefik"
 
 step "cert-manager ${CERT_MANAGER_VERSION}"
 kubectl apply -f "https://github.com/cert-manager/cert-manager/releases/download/${CERT_MANAGER_VERSION}/cert-manager.yaml"
+# The upstream manifest sets no resources; re-applying it leaves these in place (each uses ~20-60Mi).
+kubectl -n cert-manager set resources deploy/cert-manager --requests=cpu=10m,memory=64Mi --limits=memory=384Mi
+kubectl -n cert-manager set resources deploy/cert-manager-cainjector --requests=cpu=10m,memory=48Mi --limits=memory=256Mi
+kubectl -n cert-manager set resources deploy/cert-manager-webhook --requests=cpu=10m,memory=32Mi --limits=memory=128Mi
 kubectl -n cert-manager rollout status deploy/cert-manager --timeout=180s
 kubectl -n cert-manager rollout status deploy/cert-manager-webhook --timeout=180s
 kubectl -n cert-manager rollout status deploy/cert-manager-cainjector --timeout=180s

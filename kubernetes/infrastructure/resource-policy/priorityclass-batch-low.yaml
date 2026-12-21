@@ -1,0 +1,10 @@
+# For batch Jobs that can wait or rerun (e.g. std-dive-logger's maps imports). Among pods using
+# more memory than they request, the kubelet evicts these first. They never preempt other pods.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: batch-low
+value: -100
+preemptionPolicy: Never
+globalDefault: false
+description: Batch Jobs that give way to services under memory pressure.

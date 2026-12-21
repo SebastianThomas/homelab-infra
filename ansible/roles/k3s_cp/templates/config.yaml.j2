@@ -36,7 +36,13 @@ tls-san:
 {% endif %}
 
 kubelet-arg:
-  - "eviction-hard=memory.available<100Mi,nodefs.available<10%,imagefs.available<10%"
+  # Keep memory for the host so pods can't starve networkd and k3s itself (roles/k3s_cp/defaults).
+  - "kube-reserved=memory={{ k3s_cp_kube_reserved_memory }}"
+  - "system-reserved=memory={{ k3s_cp_system_reserved_memory }}"
+  - "eviction-hard=memory.available<{{ k3s_cp_eviction_hard_memory }},nodefs.available<10%,imagefs.available<10%"
+  - "eviction-soft=memory.available<{{ k3s_cp_eviction_soft_memory }}"
+  - "eviction-soft-grace-period=memory.available={{ k3s_cp_eviction_soft_grace }}"
+  - "eviction-max-pod-grace-period=60"
   # Merge in shutdownGracePeriod* - graceful node shutdown (roles/k3s_cp).
   - "config=/etc/rancher/k3s/kubelet.config"
 

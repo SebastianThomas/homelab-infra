@@ -46,7 +46,8 @@ export KUBECONFIG=$PWD/kubeconfig/kube-cp-01.yaml
 kubernetes/bootstrap.sh
 ```
 
-`bootstrap.sh` applies, in order: Traefik config → cert-manager (pinned
+`bootstrap.sh` applies, in order: resource policy (kube-system default
+memory limits, `batch-low` priority class) → Traefik config → cert-manager (pinned
 upstream) + issuers → CloudNativePG (pinned upstream) + image catalog →
 Headscale/Headplane → monitoring (VictoriaMetrics/Logs + Grafana) → the shared
 app-deployer identity. It does **not** deploy apps - each app repo does that.

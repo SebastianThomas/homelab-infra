@@ -84,6 +84,11 @@ spec:
       - "--entrypoints.web.http.redirections.entrypoint.to=:443"
       - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
 
+    # Generous cap for the public edge (uses ~50Mi).
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { memory: 512Mi }
+
     ports:
       web:
         # klipper's svclb SNATs client connections to the node CNI address -

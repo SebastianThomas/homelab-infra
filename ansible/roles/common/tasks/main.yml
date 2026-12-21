@@ -102,6 +102,31 @@
   when: common_blacklist_qxl | bool
   notify: Rebuild initramfs
 
+# --- Network ---------------------------------------------------------
+# A stalled networkd that misses a DHCP renewal drops the address and may never retry (outage of 2026-12-20).
+# `critical: true` renders KeepConfiguration=true, so the address stays. Checked against the merged config first.
+# Takes effect at the next boot; the running link is not touched.
+- name: Keep the DHCP address when a lease renewal fails
+  ansible.builtin.copy:
+    dest: /etc/netplan/90-keep-dhcp-address.yaml
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      # Managed by Ansible - roles/common.
+      network:
+        version: 2
+        ethernets:
+          {{ common_keep_dhcp_netplan_id }}:
+            critical: true
+    validate: >-
+      sh -c 'd=$(mktemp -d) && mkdir -p "$d/etc/netplan" && cp /etc/netplan/*.yaml "$d/etc/netplan/"
+      && cp %s "$d/etc/netplan/90-keep-dhcp-address.yaml" && netplan generate --root-dir "$d"
+      && grep -q "^DHCP=" "$d/run/systemd/network/10-netplan-{{ common_keep_dhcp_netplan_id }}.network"
+      && grep -q "^KeepConfiguration=true" "$d/run/systemd/network/10-netplan-{{ common_keep_dhcp_netplan_id }}.network";
+      rc=$?; rm -rf "$d"; exit $rc'
+  when: common_keep_dhcp_netplan_id | length > 0
+
 # --- Kernel tunables --------------------------------------------------
 # containerd, the kubelet and every controller that watches files open inotify
 # instances as root, and systemd's default ceiling of 128 runs out on a node

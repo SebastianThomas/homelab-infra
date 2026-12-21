@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Cluster-wide memory policy: defaults for pods K3s ships without limits, and a priority class for batch Jobs.
+resources:
+  - limitrange-kube-system.yaml
+  - priorityclass-batch-low.yaml

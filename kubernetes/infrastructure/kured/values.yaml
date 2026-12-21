@@ -15,6 +15,11 @@ configuration:
   drainTimeout: "15m"
   forceReboot: true
 
+# Uses ~35Mi.
+resources:
+  requests: { cpu: 10m, memory: 32Mi }
+  limits: { memory: 128Mi }
+
 # kube-worker-01's NoSchedule taint would otherwise exclude kured too.
 tolerations:
   - key: "homelab.sthomas.ch/edge"
