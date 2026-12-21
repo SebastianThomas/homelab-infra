@@ -33,6 +33,7 @@ AllowedIPs = {{ hostvars[host].wg_ip }}/32
 # {{ hub }} (hub - all mesh traffic goes here)
 PublicKey = {{ hostvars[hub].wg_public_key }}
 AllowedIPs = {{ wg_pod_mesh_subnet }}
-Endpoint = {{ hostvars[hub].ansible_host }}:{{ wg_listen_port }}
+# The IP, not the name: wg-quick never retries if DNS answers "no such name" at boot.
+Endpoint = {{ hostvars[hub].node_ip_public | default(hostvars[hub].ansible_host, true) }}:{{ wg_listen_port }}
 PersistentKeepalive = {{ wg_keepalive }}
 {% endif %}

@@ -54,6 +54,13 @@
         'cgroup_enable=memory' not in (k3s_worker_cmdline_raw.content | b64decode)
       register: k3s_worker_cmdline
 
+    # Default fsck stops at an (initramfs) prompt when damage needs more than a journal replay. Applies at the next boot.
+    - name: Let fsck repair the root filesystem at boot without a console
+      ansible.builtin.replace:
+        path: /boot/firmware/cmdline.txt
+        regexp: '^(?!.*\bfsck\.repair=)(.*\S)[ \t]*$'
+        replace: '\1 fsck.repair=yes'
+
     - name: Reboot for the cgroup cmdline change (one-time)
       ansible.builtin.reboot:
         reboot_timeout: 300

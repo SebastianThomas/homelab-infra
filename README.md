@@ -409,8 +409,8 @@ sudo k3s kubectl -n headscale exec deploy/headscale -- headscale preauthkeys exp
    changed) restarts k3s (~1 min; running pods and Traefik keep serving).
    `flannel-iface` is CNI-only: the CP's InternalIP and public `:80`/`:443` are
    untouched. Take a `/var/lib/rancher/k3s` backup first (see [Backups](#backups)).
-3. Run **`provision` `limit: kube-worker-01`** — Pi prereqs (memory cgroup on
-   `/boot/firmware/cmdline.txt` + a reboot, `vxlan` module), `wg0` (spoke end,
+3. Run **`provision` `limit: kube-worker-01`** — Pi prereqs (memory cgroup and
+   `fsck.repair=yes` on `/boot/firmware/cmdline.txt` + a reboot, `vxlan` module), `wg0` (spoke end,
    dials the hub with a keepalive), the agent (joins over
    `https://10.10.0.1:6443` with `node-name` pinned to the inventory name),
    IP forwarding for the exit node, and a `~/.kube/config` for the login user
@@ -482,6 +482,10 @@ sudo systemctl restart wg-quick@wg0     # re-read /etc/wireguard/wg0.conf
 sudo wg show                            # handshake age, transfer counters
 ```
 
+The Pi dials the VPS by IP (`node_ip_public` in the inventory). If that IP ever changes,
+update it and run `provision` with `limit: kube-worker-01`; Ansible still gets there,
+because the tailnet goes by name.
+
 (The old flannel-over-tailscale deadlock — k3s waiting on `tailscale0`, which
 needed Headscale, which needed k3s — is gone; that is why this link exists.)
 
@@ -530,6 +534,53 @@ so there is nothing to uncordon.
   180 s default the 30 s shutdown budget is spent waiting for sessions and
   Postgres is likely killed before its fast shutdown:
   [`docs/postgres-apparmor.md`](docs/postgres-apparmor.md#fast-shutdown-smartshutdowntimeout-0).
+
+## If the Pi loses power
+
+`kube-worker-01` should come back on its own: nothing on it waits for a login, a key or
+an uncordon. The plug-pull test itself is **still to be done** (as of 2026-12-21); the
+times below come from the Pi's logs of earlier boots.
+
+| When | What happens |
+|---|---|
+| ~1 min after the cut | Node `NotReady`; `dev.sthomas.ch` and the std-dive-logger DR standby are down. Everything else runs on the VPS. |
+| after 5 min | Its pods are evicted. They are pinned to the Pi, so the replacements stay `Pending` until it returns. |
+| ~1 min after power is back | Tailnet up, then node `Ready` (35 s and 65 s in the reboot of 2026-09-02). |
+| up to ~10 min | If the FRITZ!Box lost power too: DNS and time come from it, and took 3–5 min in the power cuts of October 2025. |
+
+- **SD card:** ext4 replays its journal, and `fsck.repair=yes` on the kernel command line
+  (`roles/k3s_worker`) repairs worse damage instead of stopping at an `(initramfs)`
+  prompt. A dead card needs a [reinstall](#reinstalling-a-node-same-name).
+- **Clock:** the Pi has no RTC and starts at the last saved time (at most about a minute
+  before the cut) until NTP answers. `wg0` may need that long too: the VPS rejects
+  handshakes older than the last one it saw.
+- **Links:** `wg0` dials the VPS by IP, so it does not need DNS. Tailscale does, and
+  retries until it works. Neither waits for the other.
+- **DR standby:** it has no replication slot, so if the primary writes more than 512 MB
+  of WAL while the Pi is off, it cannot catch up (`requested WAL segment … has already
+  been removed` in its log, while CNPG still says healthy). Re-clone it as described in
+  `db/dev/cluster-dr.yaml` of the app's repo.
+- **Alerts:** no email expected. The rules that fire (`KubeNodeNotReady`, `TargetDown`,
+  …, after 10–15 min) are warnings, so they only show in Grafana.
+
+Check afterwards, from the laptop:
+
+```bash
+kubectl get node kube-worker-01                       # Ready, without SchedulingDisabled
+kubectl get pods -A -o wide --field-selector spec.nodeName=kube-worker-01
+kubectl -n headscale exec deploy/headscale -- headscale nodes list   # kube-worker-01 online
+tailscale set --exit-node=kube-worker-01 && curl -4 https://ifconfig.me; tailscale set --exit-node=   # the home IP
+```
+
+and on the Pi (`ssh kube-worker-01.ts.homelab.sthomas.ch`):
+
+```bash
+systemctl is-active wg-quick@wg0 k3s-agent tailscaled   # active, three times
+sudo wg show wg0 latest-handshakes                      # under ~3 min old (compare with `date +%s`)
+timedatectl show -p NTPSynchronized                     # yes
+sudo cat /run/initramfs/fsck.log                        # what the check found and repaired
+systemctl --failed
+```
 
 ## Automatic updates and reboots
 
