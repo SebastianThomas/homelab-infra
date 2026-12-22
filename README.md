@@ -640,10 +640,12 @@ outside. The monitors are code in [`betterstack/monitors.json`](betterstack/moni
 | `kochbuch.sthomas.ch` | HTTPS returns 2xx | the Kochbuch app |
 | `hansenberg-alumni-map.sthomas.ch`, `hansenberg-alumni-map-dev.sthomas.ch` | HTTPS `HEAD /api/pins` returns 2xx | the alumni map and its database (`HEAD`, so no alumni names reach Better Stack) |
 
-Every 3 min from at least 4 locations; an incident needs failures from at least 3 of
-them and then 5 min of continued failure (`confirmation_period: 300`), so most kured
+Every 3 min from North America, Europe and Asia; an incident needs failures from at least
+3 locations and then 5 min of continued failure (`confirmation_period: 300`), so most kured
 reboots (2–5 min outage) do not alert. Keep it at 300 or below, so a real outage still
-alerts within minutes. Incidents go to the
+alerts within minutes. Australia is off (`regions`) because Strato's network drops the
+replies to most of Better Stack's machines there; add `"au"` again once Strato has fixed
+that, and don't go below three regions. Incidents go to the
 connected Slack channel (push via the Slack app) and by email. The free plan has no TCP
 port checks, SSL-expiry alerts or escalation policies, hence ping instead of SSH.
 
