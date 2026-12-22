@@ -592,7 +592,8 @@ systemctl --failed
 All pods on `kube-cp-01` share one memory cap (`k3s_cp_*_reserved_memory`). When they
 sit at that cap and stall for 20 seconds, `pod-stall-guard` kills the container that is
 furthest above its memory **request**, and Kubernetes restarts it. So set requests close
-to what an app really uses. To see what it killed:
+to what an app really uses. Databases set requests = limits (CPU and memory, class
+`Guaranteed`), so every other pod is killed before them. To see what it killed:
 
 ```sh
 sudo journalctl -u pod-stall-guard

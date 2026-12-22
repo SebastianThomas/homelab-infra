@@ -2,7 +2,7 @@
   "defaults": {
     "check_frequency": 180,
     "confirmation_period": 300,
-    "recovery_period": 180
+    "recovery_period": 60
   },
   "status_page": {
     "id": "300260",
