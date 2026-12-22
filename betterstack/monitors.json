@@ -45,6 +45,19 @@
       "monitor_type": "status",
       "url": "https://kochbuch.sthomas.ch",
       "status_page": { "public_name": "kochbuch.sthomas.ch" }
+    },
+    {
+      "pronounceable_name": "hansenberg-alumni-map.sthomas.ch",
+      "monitor_type": "status",
+      "url": "https://hansenberg-alumni-map.sthomas.ch/api/pins",
+      "http_method": "head",
+      "status_page": { "public_name": "hansenberg-alumni-map.sthomas.ch" }
+    },
+    {
+      "pronounceable_name": "hansenberg-alumni-map-dev.sthomas.ch",
+      "monitor_type": "status",
+      "url": "https://hansenberg-alumni-map-dev.sthomas.ch/api/pins",
+      "http_method": "head"
     }
   ],
   "heartbeats": [

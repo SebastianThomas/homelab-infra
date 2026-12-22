@@ -638,6 +638,7 @@ outside. The monitors are code in [`betterstack/monitors.json`](betterstack/moni
 | `std-dive-logger-dev.sthomas.ch` | HTTPS returns 2xx | the std-dive-logger web frontend |
 | `ws.std-dive-logger-dev.sthomas.ch` | HTTPS `/v1/explore/count/users` returns 2xx | its backend and database (public route; the actuator is on an internal port) |
 | `kochbuch.sthomas.ch` | HTTPS returns 2xx | the Kochbuch app |
+| `hansenberg-alumni-map.sthomas.ch`, `hansenberg-alumni-map-dev.sthomas.ch` | HTTPS `HEAD /api/pins` returns 2xx | the alumni map and its database (`HEAD`, so no alumni names reach Better Stack) |
 
 Every 3 min from at least 4 locations; an incident needs failures from at least 3 of
 them and then 5 min of continued failure (`confirmation_period: 300`), so most kured
