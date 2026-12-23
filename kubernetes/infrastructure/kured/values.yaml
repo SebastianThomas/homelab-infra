@@ -20,6 +20,9 @@ resources:
   requests: { cpu: 10m, memory: 32Mi }
   limits: { memory: 128Mi }
 
+# Last on the kernel's kill list: pod-stall-guard killed kured mid-drain on 2026-12-23, so the node never rebooted.
+priorityClassName: system-node-critical
+
 # kube-worker-01's NoSchedule taint would otherwise exclude kured too.
 tolerations:
   - key: "homelab.sthomas.ch/edge"
