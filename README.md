@@ -612,6 +612,10 @@ Every node (`hosts: all`) patches itself; nothing is done by hand.
   [kured](kubernetes/infrastructure/kured) reboots the node when it appears: one
   node at a time, only 04:00-05:00 UTC, draining for up to 15 min and then
   forcing. kured runs on both nodes (the worker through a toleration).
+- **Single-instance databases** set `enablePDB: false`. With CNPG's default they refuse
+  the eviction, so the drain waits its full 15 min with every app already stopped (20 min
+  outage on 2026-12-24). Temporary: once more nodes (VMs) allow `instances: 2` or more,
+  remove the line from that database, so a drain fails over instead of stopping it.
 - **Not covered:** K3s (Renovate PR, then `provision`), container images, and
   third-party apt repos (Tailscale, Docker).
 - **Release support:** non-LTS Ubuntu releases stop getting security updates after
@@ -643,9 +647,10 @@ outside. The monitors are code in [`betterstack/monitors.json`](betterstack/moni
 | `hansenberg-alumni-map.sthomas.ch`, `hansenberg-alumni-map-dev.sthomas.ch` | HTTPS `HEAD /api/pins` returns 2xx | the alumni map and its database (`HEAD`, so no alumni names reach Better Stack) |
 
 Every 3 min from North America, Europe and Asia; an incident needs failures from at least
-3 locations and then 5 min of continued failure (`confirmation_period: 300`), so most kured
-reboots (2–5 min outage) do not alert. Keep it at 300 or below, so a real outage still
-alerts within minutes. Australia is off (`regions`) because Strato's network drops the
+3 locations and then 5 min of continued failure (`confirmation_period: 300`), so short
+outages do not alert. A kured reboot stops the apps for several minutes and can still open
+a short incident between 04:00 and 05:00 UTC. Keep it at 300 or below, so a real outage
+still alerts within minutes. Australia is off (`regions`) because Strato's network drops the
 replies to most of Better Stack's machines there; add `"au"` again once Strato has fixed
 that, and don't go below three regions. Incidents go to the
 connected Slack channel (push via the Slack app) and by email. The free plan has no TCP

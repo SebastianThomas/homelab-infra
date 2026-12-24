@@ -9,9 +9,8 @@ configuration:
   timeZone: "UTC" # independent of the node's own system clock
   startTime: "04:00"
   endTime: "05:00"
-  # Drain always respects PDBs (eviction API, no opt-out). Single-instance CNPG
-  # clusters' `*-primary` PDB (minAvailable 1) can never be satisfied, so give
-  # the drain 15m, then reboot anyway - Postgres recovers from WAL on restart.
+  # Drain always respects PDBs, so a pod that can't be evicted costs the full 15m, then it
+  # reboots anyway. Single-instance CNPG clusters need `enablePDB: false` to avoid that.
   drainTimeout: "15m"
   forceReboot: true
 
