@@ -137,9 +137,10 @@ spec:
           env:
             - name: EXIT_NODE
               value: kube-worker-01
-            # IPv4-only sites that answer with the caller's address. Plain http: wget cannot proxy https.
+            # IPv4-only sites that answer with the caller's address. Plain http: wget cannot proxy https. They must
+            # ignore X-Forwarded-For: Tailscale's proxy sets it to 127.0.0.1, and checkip.amazonaws.com repeats that.
             - name: ECHO_URLS
-              value: "http://checkip.amazonaws.com http://ipv4.icanhazip.com"
+              value: "http://ipv4.icanhazip.com http://v4.ident.me"
             - name: REPORT_AFTER
               value: "600"
           securityContext: *locked
