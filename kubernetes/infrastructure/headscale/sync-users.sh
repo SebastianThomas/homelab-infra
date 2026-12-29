@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Creates the Headscale users in users.json that do not exist yet, and a one-time pre-auth key (as a Secret)
-# for each pod listed there that has not joined the tailnet yet. Never renames or deletes anything, and never
-# prints a key. Run by kubernetes/bootstrap.sh.
+# for each pod listed there that has not joined the tailnet yet. Then applies policy.hujson (who may reach what)
+# and the node tags it needs. Never renames or deletes users or nodes, and never prints a key.
+# Run by kubernetes/bootstrap.sh.
 # Usage: sync-users.sh [users.json]
 set -euo pipefail
 
 file="${1:-$(dirname "$0")/users.json}"
+policy="$(dirname "$0")/policy.hujson"
 hs() { kubectl -n headscale exec deploy/headscale -c headscale -- headscale "$@" </dev/null; }
 
 jq -e '(.users | keys) as $u | all(.pods[]; .user | IN($u[]))' "$file" >/dev/null ||
@@ -42,3 +44,23 @@ while IFS=$'\t' read -r node user namespace secret; do
   kubectl -n "$namespace" create secret generic "$secret" --from-file="$dir/authkey" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 done < <(jq -r '.pods[] | [.node, .user, .namespace, .secret] | @tsv' "$file")
+
+# Headscale checks the policy, including its tests, and keeps the old one if it is not valid.
+if [ "$(hs policy get 2>/dev/null)" = "$(cat "$policy")" ]; then
+  echo "ok        policy"
+else
+  echo "update    policy"
+  kubectl -n headscale exec -i deploy/headscale -c headscale -- headscale policy set -f /dev/stdin <"$policy"
+fi
+# After the policy, because a tag must be in its tagOwners.
+while IFS=$'\t' read -r node tag; do
+  have=$(jq -c --arg n "$node" 'first(.[]? | select(.given_name == $n) | {id, tags: (.tags // [])}) // empty' <<<"$nodes")
+  if [ -z "$have" ]; then
+    echo "missing   node: $node is not on the tailnet, so it cannot get $tag"
+  elif jq -e --arg t "$tag" '.tags == [$t]' <<<"$have" >/dev/null; then
+    echo "ok        tag: $node $tag"
+  else
+    echo "update    tag: $node $tag"
+    hs nodes tag --identifier "$(jq -r .id <<<"$have")" --tags "$tag" >/dev/null
+  fi
+done < <(jq -r '.tags | to_entries[] | [.key, .value] | @tsv' "$file")

@@ -1,0 +1,36 @@
+// Who may reach what on the tailnet. sync-users.sh applies it on every deploy, so edits in Headplane are overwritten.
+// Anything not allowed here is blocked, and devices without a rule between them do not even see each other.
+{
+  "groups": {
+    // The homelab itself: these reach each other on every port.
+    "group:homelab": ["sebas@", "infra@", "services@", "std-dive-logger@", "github@"],
+    // May only browse the internet through the Pi. exit-node-probe (test@) checks exactly that access.
+    "group:exit-only": ["alex@", "test@"],
+  },
+  // kube-worker-01 carries it (users.json). A tag is the only way to allow one exit node and not the others.
+  "tagOwners": {
+    "tag:home-exit": ["sebas@"],
+  },
+  "grants": [
+    {
+      "src": ["group:homelab", "tag:home-exit"],
+      "dst": ["group:homelab", "tag:home-exit"],
+      "ip": ["*"],
+    },
+    // autogroup:internet = public addresses only: private ones, like the home network behind the Pi, stay closed.
+    { "src": ["sebas@"], "dst": ["autogroup:internet"], "ip": ["*"] },
+    {
+      "src": ["group:exit-only"],
+      "dst": ["autogroup:internet"],
+      "ip": ["*"],
+      "via": ["tag:home-exit"],
+    },
+  ],
+  // Headscale refuses a policy that fails these, so a mistake cannot lock out you or the deploys.
+  // A user without a device counts as failed: so test@ stands in for alex@ (same group), and github@ needs a CI run.
+  "tests": [
+    { "src": "sebas@", "accept": ["infra@:22", "infra@:6443", "services@:443"] },
+    { "src": "github@", "accept": ["infra@:22", "infra@:6443"] },
+    { "src": "test@", "deny": ["sebas@:22", "infra@:22", "infra@:6443", "services@:443"] },
+  ],
+}

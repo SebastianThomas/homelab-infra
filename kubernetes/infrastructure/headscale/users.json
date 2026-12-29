@@ -8,6 +8,9 @@
     "github": "GitHub Actions runners",
     "test": "checks, such as exit-node-probe"
   },
+  "tags": {
+    "kube-worker-01": "tag:home-exit"
+  },
   "pods": [
     {
       "node": "exit-node-probe",

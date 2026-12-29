@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Create or update the Better Stack items in monitors.json: monitors (matched by pronounceable_name), their
-# status page entries (matched by monitor) and heartbeats (matched by name).
+# Create or update the Better Stack items in monitors.json: monitors (matched by pronounceable_name), heartbeats
+# (matched by name) and the status page entries of both (matched by monitor or heartbeat).
 # Never deletes, and never prints the secret URLs Better Stack returns.
 # Usage: BETTERSTACK_API_TOKEN=<team "Incidents" token> betterstack/apply.sh [--dry-run] [monitors.json]
 set -euo pipefail
@@ -90,17 +90,25 @@ unmanaged() {
     '.data[].attributes[$k] | select(IN($m[]) | not) | "unmanaged \($l)\(.)"' <<<"$1"
 }
 
+# Prints the status page entries the file asks for, one {type, name, page} per line.
+shown() {
+  jq -c '(.status_page.resource_defaults // {}) as $d
+    | (.monitors[] | {type: "Monitor", name: .pronounceable_name, status_page}),
+      ((.heartbeats // [])[] | {type: "Heartbeat", name, status_page})
+    | select(.status_page) | {type, name, page: ($d + .status_page)}' "$file"
+}
+
 jq -e '.monitors | length > 0' "$file" >/dev/null ||
   { echo "$file: needs a non-empty .monitors list" >&2; exit 1; }
 for l in monitors:pronounceable_name heartbeats:name; do
   jq -e --arg l "${l%%:*}" --arg k "${l#*:}" '[(.[$l] // [])[] | .[$k]] | all(type == "string") and length == (unique | length)' \
     "$file" >/dev/null || { echo "$file: every item in .${l%%:*} needs a unique ${l#*:}" >&2; exit 1; }
 done
-jq -e '[.monitors[] | select(has("status_page"))] as $shown
+jq -e '[(.monitors + (.heartbeats // []))[] | select(has("status_page"))] as $shown
   | (($shown | length) == 0 or (.status_page.id | type == "string"))
   and all($shown[]; .status_page.public_name | type == "string")
   and ($shown | map(.status_page.public_name) | length == (unique | length))' "$file" >/dev/null ||
-  { echo "$file: a monitor's status_page needs a unique public_name, and .status_page.id must be set" >&2; exit 1; }
+  { echo "$file: every status_page needs a unique public_name, and .status_page.id must be set" >&2; exit 1; }
 
 # Read everything first, so a problem stops the run before the first change.
 monitors=$(list /v6/monitors)
@@ -114,14 +122,14 @@ page=$(jq -r '.status_page.id // empty' "$file")
 resources='{"data":[]}'
 if [ -n "$page" ]; then
   resources=$(list "/v6/status-pages/$page/resources")
+  ids=$(jq -c --argjson h "$heartbeats" 'def ids(k): [.data[] | {key: .attributes[k], value: .id}] | from_entries;
+    {Monitor: ids("pronounceable_name"), Heartbeat: ($h | ids("name"))}' <<<"$monitors")
   # A public name already on the page for something else would show twice.
-  clash=$(jq -r --slurpfile f "$file" --argjson mons "$monitors" '
-    ($mons.data | map({key: .attributes.pronounceable_name, value: .id}) | from_entries) as $ids
-    | [.data[].attributes] as $have
-    | $f[0].monitors[] | select(has("status_page")) | . as $w
-    | select(any($have[]; .public_name == $w.status_page.public_name
-        and (.resource_type != "Monitor" or (.resource_id | tostring) != ($ids[$w.pronounceable_name] // ""))))
-    | $w.status_page.public_name' <<<"$resources")
+  clash=$(jq -r --argjson ids "$ids" --argjson want "$(shown | jq -s .)" '[.data[].attributes] as $have
+    | $want[] | . as $w
+    | select(any($have[]; .public_name == $w.page.public_name
+        and (.resource_type != $w.type or (.resource_id | tostring) != ($ids[$w.type][$w.name] // ""))))
+    | .page.public_name' <<<"$resources")
   if [ -n "$clash" ]; then
     echo "The status page already shows something else as: $clash. Rename or remove it in the web UI." >&2
     exit 1
@@ -131,26 +139,30 @@ fi
 if $dry_run; then echo "Dry run: nothing is changed."; fi
 sync /v6/monitors pronounceable_name "$monitors" "" \
   < <(jq -c '.defaults as $d | .monitors[] | $d + . | del(.status_page)' "$file")
-monitor_ids=$created
+new_monitors=$created
 unmanaged "$monitors" pronounceable_name "$(names monitors pronounceable_name)" ""
 
+new_heartbeats='{}'
+if jq -e 'has("heartbeats")' "$file" >/dev/null; then
+  sync /v5/heartbeats name "$heartbeats" "heartbeat: " < <(jq -c '.heartbeats[] | del(.status_page)' "$file")
+  new_heartbeats=$created
+  unmanaged "$heartbeats" name "$(names heartbeats name)" "heartbeat: "
+fi
+
 if [ -n "$page" ]; then
+  ids=$(jq -c --argjson m "$new_monitors" --argjson h "$new_heartbeats" '.Monitor += $m | .Heartbeat += $h' <<<"$ids")
   seen=" "
-  while IFS= read -r want; do
-    name=$(jq -r .monitor <<<"$want")
-    want=$(jq -c 'del(.monitor)' <<<"$want")
+  while IFS='|' read -r type id want; do
     pub=$(jq -r .public_name <<<"$want")
-    mid=$(jq -r --arg n "$name" --argjson c "$monitor_ids" \
-      '$c[$n] // first(.data[] | select(.attributes.pronounceable_name == $n) | .id) // empty' <<<"$monitors")
     have=""
-    if [ -n "$mid" ]; then
-      have=$(jq -c --arg id "$mid" 'first(.data[]
-        | select(.attributes.resource_type == "Monitor" and (.attributes.resource_id | tostring) == $id)) // empty' <<<"$resources")
+    if [ -n "$id" ]; then
+      have=$(jq -c --arg t "$type" --arg id "$id" 'first(.data[]
+        | select(.attributes.resource_type == $t and (.attributes.resource_id | tostring) == $id)) // empty' <<<"$resources")
     fi
     if [ -z "$have" ]; then
       echo "create    status page: $pub"
       $dry_run || api POST "/v6/status-pages/$page/resources" \
-        "$(jq -c --arg id "$mid" '{resource_type: "Monitor", resource_id: $id} + .' <<<"$want")" >/dev/null
+        "$(jq -c --arg t "$type" --arg id "$id" '{resource_type: $t, resource_id: $id} + .' <<<"$want")" >/dev/null
       continue
     fi
     seen+="$(jq -r .id <<<"$have") "
@@ -161,13 +173,7 @@ if [ -n "$page" ]; then
       echo "update    status page: $pub: $(jq -r 'keys | join(", ")' <<<"$changes")"
       $dry_run || api PATCH "/v6/status-pages/$page/resources/$(jq -r .id <<<"$have")" "$changes" >/dev/null
     fi
-  done < <(jq -c '(.status_page.resource_defaults // {}) as $d
-    | .monitors[] | select(has("status_page")) | $d + .status_page + {monitor: .pronounceable_name}' "$file")
+  done < <(shown | jq -r --argjson ids "$ids" '"\(.type)|\($ids[.type][.name] // "")|\(.page | tojson)"')
   jq -r --arg seen "$seen" '.data[] | select(.id as $id | $seen | contains(" \($id) ") | not)
     | "unmanaged status page: \(.attributes.public_name)"' <<<"$resources"
-fi
-
-if jq -e 'has("heartbeats")' "$file" >/dev/null; then
-  sync /v5/heartbeats name "$heartbeats" "heartbeat: " < <(jq -c '.heartbeats[]' "$file")
-  unmanaged "$heartbeats" name "$(names heartbeats name)" "heartbeat: "
 fi

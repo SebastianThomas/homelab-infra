@@ -12,7 +12,7 @@ the [Headplane](https://github.com/tale/headplane) web UI, both in the
 | MagicDNS base domain | `ts.homelab.sthomas.ch` |
 | Routing | `httproute.yaml` (Gateway API) → `traefik-gateway` in `kube-system` — see [`docs/gateway-api.md`](../../../docs/gateway-api.md) |
 | TLS | the cluster wildcard cert (`gateway-tls`), terminated at Traefik |
-| Headplane mode | "limited" — own Deployment, API-key auth. Manages nodes / users / pre-auth keys / routes / ACLs. Editing headscale's `config.yaml` from the UI is intentionally not enabled (config stays in git). |
+| Headplane mode | "limited" — own Deployment, API-key auth. Manages nodes / users / pre-auth keys / routes. The access policy comes from git ([Who may reach what](#who-may-reach-what)). Editing headscale's `config.yaml` from the UI is intentionally not enabled (config stays in git). |
 
 Config is in [`files/headscale-config.yaml`](files/headscale-config.yaml) and
 [`files/headplane-config.yaml`](files/headplane-config.yaml) (rendered into
@@ -62,16 +62,16 @@ hs routes list
 ## Users: one per kind of node owner
 
 Nodes belong to a headscale **user**, and they are cheap. One user per *kind* of
-owner keeps `headscale nodes list` readable and gives a future ACL something to
-target:
+owner keeps `headscale nodes list` readable and gives the
+[access policy](#who-may-reach-what) something to target:
 
 | User | Nodes | Registered by |
 |---|---|---|
 | `sebas` (you) | personal devices — your laptop | `tailscale login` by hand |
-| `infra` | the K3s host nodes — `kube-cp-01`, `kube-worker-01`, any future node | `tailscale up` by hand on the node (README → *Adding a worker node*) |
+| `infra` | the K3s host nodes — `kube-cp-01`, any future node (`kube-worker-01` has the tag `tag:home-exit` instead of a user) | `tailscale up` by hand on the node (README → *Adding a worker node*) |
 | `services` | in-cluster workloads that are their own tailnet node — Grafana (`grafana`), and whatever comes next | pre-auth key baked into the pod (e.g. `TS_AUTHKEY_GRAFANA`) |
 | `test` | checks that act like a device — `exit-node-probe` | one-time key made by `sync-users.sh` |
-| `alex` | personal devices | `tailscale login` by hand, see below |
+| `alex` | personal devices, may only use `kube-worker-01` as exit node | `tailscale login` by hand, see below |
 | `github` | GitHub Actions runners — one ephemeral node per CI run, from **homelab-infra and every app repo** | `TS_AUTHKEY` in the run's environment (`setup-ssh` here, `homelab-actions/headscale-connect` in app repos) |
 
 ### Users as code
@@ -93,12 +93,33 @@ one-time key, then on the device use it as in [Connecting a client](#connecting-
 hs preauthkeys create --user "$(hs users list -o json | jq -r '.[]|select(.name=="alex").id')" --expiration 24h
 ```
 
-> **This is organisation, not isolation.** With no policy in the database
-> (`policy.mode: database`, nothing loaded) headscale lets every node reach
-> every other node, whoever owns it. Separate users only start *restricting*
-> anything once you write an ACL — e.g. allow `sebas` + `github` → `infra` on
-> `:22`/`:6443`, `sebas` + `infra` → `services` on `:443`, and nothing else.
-> Until then, treat the split as bookkeeping that makes that ACL possible later.
+To browse through the Pi, pick `kube-worker-01` as exit node in the app, or:
+`tailscale set --exit-node=kube-worker-01`.
+
+### Who may reach what
+
+[`policy.hujson`](policy.hujson) is the access policy; `sync-users.sh` applies it on every
+deploy, so edits in Headplane are overwritten. What it does not allow is blocked, and
+devices without a rule between them do not see each other:
+
+| Who | May reach |
+|---|---|
+| `sebas`, `infra`, `services`, `std-dive-logger`, `github`, `kube-worker-01` | each other, every port |
+| `sebas` | also the internet through any exit node |
+| `alex`, `test` | only the internet, only through `kube-worker-01` |
+
+- **A new user can reach nothing** until it is in a group in the policy.
+- `users.json` gives `kube-worker-01` the tag `tag:home-exit`: a tag is the only way to
+  allow one exit node and not the others. After a reinstall of the Pi, the next deploy
+  sets it again.
+- Headscale refuses a policy whose `tests` fail and keeps the old one; the deploy then
+  warns. The tests need a connected CI runner, so change the policy through `deploy`.
+- The tests catch a lockout and any extra access for `test`, not extra access for `alex`
+  alone or a missing `via`. Check those two by eye.
+- **A new, empty Headscale allows everything** until this policy is accepted, which needs a
+  device each for `sebas`, `infra`, `services`, `github` and `test`. Hand out keys to
+  others only after `hs policy get` shows it.
+- `exit-node-probe` (`test`) has the same access as `alex`, so it also checks that rule.
 
 MagicDNS is unaffected: names are flat (`<node>.ts.homelab.sthomas.ch`), not
 per-user, so a node keeps its name if it is re-registered under another user —

@@ -658,7 +658,7 @@ connected Slack channel (push via the Slack app) and by email. The free plan has
 port checks, SSL-expiry alerts or escalation policies, hence ping instead of SSH.
 
 The status page [status.sthomas.ch](https://status.sthomas.ch) itself (name, domain,
-look) is set up in the web UI. What it shows is code: each monitor with a
+look) is set up in the web UI. What it shows is code: each monitor or heartbeat with a
 `status_page.public_name` gets an entry there, in the section and style set in
 `status_page.resource_defaults`. Entries added in the web UI stay.
 
@@ -676,6 +676,7 @@ be the one in the home connection's DynDNS name (`EXIT_NODE_HOME_DNS`).
   none: from inside the home network it would prove nothing.
 - The NetworkPolicy matters: without it Tailscale reaches the Pi over the cluster's own
   link (`wg0`), which works even when a phone on the road cannot connect.
+- On the status page it is `internal VPN`.
 - It joins as `exit-node-probe` (Headscale user `test`); `deploy` makes its key
   ([users as code](kubernetes/infrastructure/headscale/README.md#users-as-code)).
 - It does not see networks that block Tailscale; it only tests the way from its own node.
@@ -716,8 +717,8 @@ routes are skipped and nothing else changes.
 The `betterstack` workflow applies the file on every push to `main` that touches
 `betterstack/`, or by hand (tick **dry_run** to only see the plan).
 [`betterstack/apply.sh`](betterstack/apply.sh) creates or updates monitors matched by
-`pronounceable_name`, then their status page entries matched by monitor, then the
-heartbeats matched by `name`. It never deletes: renaming or removing one in the file
+`pronounceable_name`, then the heartbeats matched by `name`, then the status page entries
+of both. It never deletes: renaming or removing one in the file
 leaves the old one in Better Stack (listed as `unmanaged`), so delete it in the web UI.
 Field names and allowed values:
 [create a monitor](https://betterstack.com/docs/uptime/api/create-a-new-monitor/),

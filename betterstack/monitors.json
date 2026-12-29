@@ -74,7 +74,8 @@
       "period": 300,
       "grace": 900,
       "maintenance_from": "04:00:00",
-      "maintenance_to": "05:30:00"
+      "maintenance_to": "05:30:00",
+      "status_page": { "public_name": "internal VPN" }
     }
   ],
   "heartbeat_secrets": {
