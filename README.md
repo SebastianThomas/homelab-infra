@@ -116,7 +116,8 @@ Create an Environment named **`production`** (Settings → Environments) with:
 | `GRAFANA_ADMIN_PASSWORD` | Grafana admin password (optional — `bootstrap.sh` generates a random one otherwise) |
 | `GRAFANA_ADMIN_USER` | Grafana admin username (optional, defaults to `admin`) |
 | `TS_AUTHKEY_GRAFANA` | Headscale pre-auth key for the Grafana tailnet node, issued for the **`services`** user — `--reusable --expiration 8760h` (**not** `--ephemeral`). Without it Grafana has no way in at all. |
-| `BETTERSTACK_API_TOKEN` | Better Stack team-based **Incidents** API token. `betterstack` applies `betterstack/monitors.json` with it; `deploy` reads the Alertmanager URLs with it. See [Uptime alert](#uptime-alert). |
+| `BETTERSTACK_API_TOKEN` | Better Stack team-based **Incidents** API token. `betterstack` applies `betterstack/monitors.json` with it; `deploy` reads the heartbeat URLs with it. See [Uptime alert](#uptime-alert). |
+| `EXIT_NODE_HOME_DNS` | DynDNS name of the home connection, for the [exit node check](#exit-node-check). A secret only because this repo is public. |
 | `ACME_DNS_JSON` | acme-dns accounts for the DNS-01 wildcard cert — one combined JSON `{ "<zone>": {username,password,fulldomain,subdomain,allowfrom}, … }`. `deploy` writes it to Secret `cert-manager/acme-dns`. See [DNS](#2-dns). |
 
 > GitHub masks secret values in workflow logs, so `SSH_HOST` / `KUBE_API` etc.
@@ -661,6 +662,27 @@ look) is set up in the web UI. What it shows is code: each monitor with a
 `status_page.public_name` gets an entry there, in the section and style set in
 `status_page.resource_defaults`. Entries added in the web UI stay.
 
+### Exit node check
+
+Better Stack cannot join the tailnet, so a pod uses the exit node like a phone would and
+pings the heartbeat `kube-worker-01 exit node`
+([`exit-node-probe.yaml`](kubernetes/infrastructure/monitoring/exit-node-probe.yaml)).
+Every 5 min it opens a website through `kube-worker-01`. The address that website sees must
+be the one in the home connection's DynDNS name (`EXIT_NODE_HOME_DNS`).
+
+- It alerts after 10 min of failures, with the reason; if the pod itself is gone, 20 min
+  after its last ping. Quiet 04:00–05:30 UTC, like the other heartbeat.
+- It runs on any node that is not labelled `location=home`, and stays `Pending` if there is
+  none: from inside the home network it would prove nothing.
+- The NetworkPolicy matters: without it Tailscale reaches the Pi over the cluster's own
+  link (`wg0`), which works even when a phone on the road cannot connect.
+- It joins as `exit-node-probe` (Headscale user `test`); `deploy` makes its key
+  ([users as code](kubernetes/infrastructure/headscale/README.md#users-as-code)).
+- It does not see networks that block Tailscale; it only tests the way from its own node.
+
+What it found last: `kubectl -n monitoring logs deploy/exit-node-probe -c probe --tail 5`.
+With this heartbeat the free plan is full (10 monitors and heartbeats together).
+
 ### Alerts from inside the cluster
 
 Grafana is tailnet-only, so Better Stack cannot check it, and cert-manager has no URL
@@ -687,7 +709,7 @@ tailnet pod without a ready pod for 15 min). Warnings stay in Grafana. Traefik n
 rule: every monitor above goes through it.
 
 The heartbeat's URL is a credential. `apply.sh` never prints it; `deploy` reads it from
-the Better Stack API ([`betterstack/alertmanager-secret.sh`](betterstack/alertmanager-secret.sh))
+the Better Stack API ([`betterstack/heartbeat-secrets.sh`](betterstack/heartbeat-secrets.sh))
 into the Secret `monitoring/alertmanager-betterstack`. Until that Secret exists, the two
 routes are skipped and nothing else changes.
 

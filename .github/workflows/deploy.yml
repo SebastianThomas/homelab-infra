@@ -131,12 +131,25 @@ jobs:
             echo "::warning::ACME_DNS_JSON not set - the DNS-01 wildcard cert (gateway-tls) will not issue. See docs/gateway-api.md#tls"
           fi
 
-      - name: Sync the Better Stack alert URLs
-        # Alertmanager posts to a Better Stack heartbeat and Prometheus integration (made by the
-        # betterstack workflow). Their URLs are credentials, read from the API into a Secret.
+      - name: Sync the Better Stack heartbeat URLs
+        # Alertmanager and the exit node check ping heartbeats made by the betterstack workflow.
+        # Their URLs are credentials, read from the API into Secrets.
         env:
           BETTERSTACK_API_TOKEN: ${{ secrets.BETTERSTACK_API_TOKEN }}
-        run: betterstack/alertmanager-secret.sh
+        run: betterstack/heartbeat-secrets.sh
+
+      - name: Ensure the exit node check's home DNS name
+        # A secret because this repo is public and the name leads to the home connection.
+        env:
+          EXIT_NODE_HOME_DNS: ${{ secrets.EXIT_NODE_HOME_DNS }}
+        run: |
+          if [ -n "${EXIT_NODE_HOME_DNS}" ]; then
+            kubectl -n monitoring create secret generic exit-node-probe-home \
+              --from-literal=home-dns="${EXIT_NODE_HOME_DNS}" \
+              --dry-run=client -o yaml | kubectl apply -f -
+          else
+            echo "::warning::EXIT_NODE_HOME_DNS not set - the exit node check cannot pass. See README.md#exit-node-check"
+          fi
 
       - name: Apply infrastructure + apps
         run: kubernetes/bootstrap.sh

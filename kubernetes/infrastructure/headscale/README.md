@@ -54,8 +54,7 @@ gRPC is bound to localhost, so run the CLI in the pod:
 ```bash
 hs() { kubectl -n headscale exec -i deploy/headscale -- headscale "$@"; }
 
-hs users create alice
-hs users list                 # note the numeric ID
+hs users list                 # note the numeric ID; new users: see "Users as code"
 hs nodes list
 hs routes list
 ```
@@ -71,13 +70,27 @@ target:
 | `sebas` (you) | personal devices — your laptop | `tailscale login` by hand |
 | `infra` | the K3s host nodes — `kube-cp-01`, `kube-worker-01`, any future node | `tailscale up` by hand on the node (README → *Adding a worker node*) |
 | `services` | in-cluster workloads that are their own tailnet node — Grafana (`grafana`), and whatever comes next | pre-auth key baked into the pod (e.g. `TS_AUTHKEY_GRAFANA`) |
+| `test` | checks that act like a device — `exit-node-probe` | one-time key made by `sync-users.sh` |
+| `alex` | personal devices | `tailscale login` by hand, see below |
 | `github` | GitHub Actions runners — one ephemeral node per CI run, from **homelab-infra and every app repo** | `TS_AUTHKEY` in the run's environment (`setup-ssh` here, `homelab-actions/headscale-connect` in app repos) |
 
+### Users as code
+
+[`users.json`](users.json) lists every user. Each `deploy` runs
+[`sync-users.sh`](sync-users.sh), which creates the missing ones. It never renames or
+deletes: a user made by hand is logged as `unmanaged`, and one removed from the file stays
+until `hs users destroy`.
+
+A pod under `pods` also gets its key: until a node with that name is on the tailnet, each
+deploy writes a new one-time key (valid 24 h) into the named Secret. Nothing to create or
+store by hand. If such a pod loses its identity, delete its node (`hs nodes delete`) and
+run `deploy` again.
+
+**Personal devices** need one step by hand, because the key is a credential. Make a
+one-time key, then on the device use it as in [Connecting a client](#connecting-a-client):
+
 ```bash
-hs users create infra
-hs users create services
-hs users create github
-hs users list                 # the numeric ID is what preauthkeys wants
+hs preauthkeys create --user "$(hs users list -o json | jq -r '.[]|select(.name=="alex").id')" --expiration 24h
 ```
 
 > **This is organisation, not isolation.** With no policy in the database

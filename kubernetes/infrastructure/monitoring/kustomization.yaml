@@ -23,6 +23,7 @@ resources:
   - vmrule-grafana.yaml
   - vmrule-db-dump.yaml
   - vmalertmanagerconfig-betterstack.yaml
+  - exit-node-probe.yaml
 
 # Dashboards the chart does not ship. The Grafana sidecar loads any ConfigMap in
 # this namespace labelled grafana_dashboard=1; the name must stay stable, hence
@@ -41,3 +42,7 @@ configMapGenerator:
   - name: grafana-tailnet-nginx
     files:
       - default.conf=files/nginx-tailnet.conf
+
+  - name: exit-node-probe
+    files:
+      - files/exit-node-probe.sh

@@ -68,9 +68,17 @@
       "grace": 300,
       "maintenance_from": "04:00:00",
       "maintenance_to": "05:30:00"
+    },
+    {
+      "name": "kube-worker-01 exit node",
+      "period": 300,
+      "grace": 900,
+      "maintenance_from": "04:00:00",
+      "maintenance_to": "05:30:00"
     }
   ],
-  "alertmanager": {
-    "heartbeat": "homelab alerting"
+  "heartbeat_secrets": {
+    "alertmanager-betterstack": "homelab alerting",
+    "exit-node-probe-betterstack": "kube-worker-01 exit node"
   }
 }

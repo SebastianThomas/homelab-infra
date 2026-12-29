@@ -12,6 +12,7 @@ Metrics, logs and dashboards for the cluster, on the **VictoriaMetrics** stack
 | `vlsingle` | **VictoriaLogs** — logs store | 15d retention, 15Gi local-path PVC |
 | `victoria-logs-collector` | per-node log DaemonSet | tails container logs off `/var/log`, ships to `vlsingle` |
 | kube-state-metrics, node-exporter | standard exporters | |
+| `exit-node-probe` | uses the Pi as exit node every 5 min, pings Better Stack | see the [root README](../../../README.md#exit-node-check) |
 | Grafana | dashboards + explore | ~40 default dashboards; `VictoriaMetrics` (default), `VictoriaMetrics (DS)`, `VictoriaLogs (DS)` and `Alertmanager` datasources are pre-wired |
 
 Both charts are installed through **K3s's in-cluster helm-controller** (the same
@@ -73,7 +74,6 @@ disconnects.
 
 ```bash
 hs() { kubectl -n headscale exec -i deploy/headscale -- headscale "$@"; }
-hs users create services   # once; harmless "already exists" if it's there
 svc=$(hs users list -o json | jq -r '.[]|select(.name=="services").id')
 hs preauthkeys create --user "$svc" --reusable --expiration 8760h
 ```

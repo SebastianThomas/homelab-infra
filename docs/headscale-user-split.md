@@ -171,7 +171,7 @@ Headplane → **Access Controls**). A first cut:
 
 - `sebas`, `github` → `infra` on `tcp:22,6443`
 - `sebas`, `infra` → `services` on `tcp:443`
-- exit-node use (`autogroup:internet`) for `sebas` only
+- exit-node use (`autogroup:internet`) for `sebas` and `test` (the exit node check) only
 
 Until an ACL exists, the split is bookkeeping — every node can still reach every
 other node.

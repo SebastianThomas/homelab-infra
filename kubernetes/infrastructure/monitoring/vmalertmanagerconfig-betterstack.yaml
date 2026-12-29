@@ -1,6 +1,6 @@
 # Alertmanager -> the Better Stack heartbeat "homelab alerting" (free; Prometheus webhooks need a paid plan).
 # Its URLs are credentials, so they sit in the Secret alertmanager-betterstack, written by deploy
-# (betterstack/alertmanager-secret.sh). Until it exists the operator skips these configs and retries every minute.
+# (betterstack/heartbeat-secrets.sh). Until it exists the operator skips these configs and retries every minute.
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMAlertmanagerConfig
 metadata:

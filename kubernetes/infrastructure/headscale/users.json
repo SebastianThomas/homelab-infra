@@ -1,0 +1,19 @@
+{
+  "users": {
+    "sebas": "personal devices",
+    "alex": "personal devices",
+    "infra": "the K3s nodes",
+    "services": "pods that are their own tailnet node",
+    "std-dive-logger": "std-dive-logger's own tailnet nodes",
+    "github": "GitHub Actions runners",
+    "test": "checks, such as exit-node-probe"
+  },
+  "pods": [
+    {
+      "node": "exit-node-probe",
+      "user": "test",
+      "namespace": "monitoring",
+      "secret": "exit-node-probe-authkey"
+    }
+  ]
+}

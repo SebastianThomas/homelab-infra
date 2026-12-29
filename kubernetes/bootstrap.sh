@@ -43,6 +43,9 @@ if ! kubectl -n headscale get secret headplane-secret >/dev/null 2>&1; then
   echo "  ! Secret headscale/headplane-secret is missing - Headplane will stay"
   echo "    NotReady until you create it (see infrastructure/headscale/README.md)."
 fi
+# Users and pod keys from infrastructure/headscale/users.json. Only warns: the rest must still deploy.
+"${here}/infrastructure/headscale/sync-users.sh" ||
+  echo "::warning::Headscale users were not synced - see infrastructure/headscale/README.md#users-as-code"
 
 step "CloudNativePG operator ${CNPG_VERSION}"
 kubectl apply --server-side --force-conflicts \
