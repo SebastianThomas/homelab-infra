@@ -14,9 +14,28 @@ spec:
   hostnames:
     - headscale.homelab.sthomas.ch
   rules:
-    # Headplane admin UI (more specific path wins regardless of rule order).
+    # Headplane login attempts (more specific matches win regardless of rule order).
     # Tight rate limit: this login has no OIDC/MFA, just an API-key paste
     # (see ratelimit-middlewares.yaml).
+    - matches:
+        - method: POST
+          path:
+            type: Exact
+            value: /admin/login
+        - method: POST
+          path:
+            type: Exact
+            value: /admin/login.data # what the page itself sends
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: headplane-login-ratelimit
+      backendRefs:
+        - name: headplane
+          port: 3000
+    # The rest of the Headplane admin UI.
     - matches:
         - path:
             type: PathPrefix

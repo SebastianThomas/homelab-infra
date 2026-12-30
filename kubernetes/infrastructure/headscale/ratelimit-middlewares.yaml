@@ -1,6 +1,16 @@
-# Rate limits for headscale.homelab.sthomas.ch (see httproute.yaml). Bucketed
-# by real client IP via the entrypoint's trusted forwarded headers, not
-# klipper's SNAT address.
+# Rate limits for headscale.homelab.sthomas.ch (see httproute.yaml). All clients share one budget: klipper
+# hides their addresses, so Traefik sees every request coming from the svclb pod.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: headplane-login-ratelimit
+  namespace: headscale
+spec:
+  rateLimit:
+    average: 10 # login attempts only: no OIDC/MFA, so tight against brute force
+    period: 1m
+    burst: 20
+---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -8,9 +18,9 @@ metadata:
   namespace: headscale
 spec:
   rateLimit:
-    average: 10 # /admin has no OIDC/MFA - tight budget against brute force
+    average: 300 # one page loads more than 50 files when the browser has not cached them
     period: 1m
-    burst: 20
+    burst: 300
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
